@@ -1910,6 +1910,35 @@ set_tests_properties(ghost-nodes PROPERTIES
     ENVIRONMENT "${_TEST_ENV}"
 )
 
+# ---- common : cut-clip -------------
+# The triangle clipping of src/common/geometry_intersection.f90 (triangles clipped by the 24 tetrahedra of a cell,
+# with the rules of a point on a plane) and the 24-tetrahedron centroid of a cell, against closed forms: triangles
+# in a cube, a face shared by two cells covered once, a cell cut 1e-6 of its size from a face, a one-cell wedge cut
+# by another, the tie rule of a shared plane, a triangle on a face between two cells, flat tetrahedra, left-handed
+# cells, the centroid and volume of four cells. Each rule left out is shown to change a result.
+add_executable(cut_clip_check common/cut_clip_check.f90 ${CMAKE_SOURCE_DIR}/src/common/geometry_intersection.f90)
+target_link_libraries(cut_clip_check PRIVATE ORION)
+if(USE_OPENMP)
+  find_package(OpenMP REQUIRED COMPONENTS Fortran)
+  target_link_libraries(cut_clip_check PRIVATE OpenMP::OpenMP_Fortran)
+endif()
+if(USE_TECIO)
+  target_link_libraries(cut_clip_check PRIVATE -pthread)
+endif()
+set_target_properties(cut_clip_check PROPERTIES
+    LINKER_LANGUAGE Fortran
+    Fortran_MODULE_DIRECTORY "${CMAKE_Fortran_MODULE_DIRECTORY}/cut_clip_check"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+target_include_directories(cut_clip_check BEFORE PRIVATE
+    $<BUILD_INTERFACE:${CMAKE_Fortran_MODULE_DIRECTORY}/cut_clip_check>
+    $<BUILD_INTERFACE:${CMAKE_Fortran_MODULE_DIRECTORY}>)
+add_test(NAME cut-clip COMMAND cut_clip_check)
+set_tests_properties(cut-clip PROPERTIES
+    LABELS      "BCB;regression"
+    TIMEOUT     60
+    ENVIRONMENT "${_TEST_ENV}"
+)
+
 # ---------------------------------------------------------------------------
 #  MDB : mesh decomposition
 # ---------------------------------------------------------------------------
