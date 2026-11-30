@@ -3,6 +3,7 @@
 # Usage, from this directory: bash run.sh <ATLAS source directory>. Every run directory _run-* is made afresh.
 set -u
 ATLAS=$1/ATLAS.sh
+CHECK_BC="python3 -B $1/scripts/check-bc.py --dispersed"
 here=$(pwd)
 CHECK="python3 -B $here/check_delta.py"
 
@@ -42,6 +43,8 @@ DECK="input.ini mesh.tec drop-phase.txt"
 done_ok .
 $CHECK records fromATLAStoSolver/drop-bc.txt 3 1 411 10 cm:2.3 10=0.0 || fail main
 $CHECK records fromATLAStoSolver/drop-bc.txt 2 1 413 9 cm:0.5 1=345.0 || fail main
+# the file reader of scripts/ (one property line under 411/413) reads the whole file
+$CHECK_BC fromATLAStoSolver/drop-bc.txt > check-bc.log 2>&1 || fail "check-bc.py: $(tail -n 1 check-bc.log)"
 
 # no delta: 401 and 403 with kV (1.0, the default); delta = 0 writes the same file; the delta file differs from it in
 # the code and field 2 of those 50 records only
@@ -75,6 +78,7 @@ refused _run-nan '[ERROR] key drop-delta of section [injCH4]: value nan is not a
 # one value per (material, population): 413 with each pair's delta in its copy of the table
 (cd populations && done_ok .) || exit 1
 $CHECK records populations/fromATLAStoSolver/drop-bc.txt 1 1 413 9 cm:2.3,cm:0.7,cm:1.0 || fail populations
+$CHECK_BC populations/fromATLAStoSolver/drop-bc.txt > check-bc.log 2>&1 || fail "check-bc.py: $(tail -n 1 check-bc.log)"
 # delta 0 for one pair: refused under strict-keys; one WARNING otherwise and 403 with kV, the file without delta
 POP="populations/input.ini populations/mesh.tec populations/drop-phase.txt"
 copy _run-partial $POP && sed -i 's/^drop-delta = .*/drop-delta = 2.3 0 1.0/' _run-partial/input.ini

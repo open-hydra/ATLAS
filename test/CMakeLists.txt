@@ -1203,7 +1203,7 @@ set_tests_properties(DP-mixture-401 PROPERTIES
 # one WARNING with strict-keys = false; a 402 ignores delta in silence; a negative or non-finite delta refused;
 # populations/: one delta per (material, population) pair, 0 for one pair refused / one WARNING (403 with kV);
 # DP-mixture-401's deck: 411 counts in krho_tot, 413 in G; DP-gsi-grain-flow's deck: the grain writes 411 and its
-# gas-bc.txt is unchanged (411 counts in the grain's gas flow). check_delta.py reads the records.
+# gas-bc.txt is unchanged (411 counts in the grain's gas flow). check_delta.py reads the records, check-bc.py the files.
 add_test(
     NAME    DP-injection-delta
     COMMAND bash run.sh ${CMAKE_SOURCE_DIR}
