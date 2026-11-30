@@ -46,7 +46,7 @@ module split_bc_mod
   integer              :: ncopy = 1
   !> Which property-line convention the file follows. A dispersed-phase file
   !> carries no property line under the 300-series (ATLAS_BCB::write_dp_bc emits
-  !> one only for a connection, a chimera and a 401-403 inlet), while the gas
+  !> one only for a connection, a chimera and a 401-403, 411 or 413 inlet), while the gas
   !> and solid writers do emit one. Reading a dispersed file with the gas
   !> convention swallows the next header as a property line.
   logical              :: dp_schema = .false.

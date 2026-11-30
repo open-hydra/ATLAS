@@ -16,6 +16,7 @@ module bc_mod
     real(8),       allocatable :: properties(:,:,:)     ! material x population x property
     character(llen), allocatable :: distribution(:,:)  ! material x population
     real(8),       allocatable :: ds(:,:)              ! material x population (meters)
+    ! 411 and 413 are 401 and 403 with delta in field 2: what is said of 401 (403) holds for 411 (413)
     real(8)                    :: krho_sum = 0.0d0     ! a 401 record: the sum of its krho over the (material, population) pairs
     real(8)                    :: krho_min = 0.0d0     ! a 401 record: its smallest krho, or 0
     real(8)                    :: gp_sum = 0.0d0       ! a 402/403 record: the sum of its gp over the (material, population) pairs

@@ -616,6 +616,8 @@ the 7-band tail (`R11 R22 R33 R12 R13 R23 omega`) is written on 3-D meshes only.
 | Scaled to the gas phase | no `gp` | `401` |
 | Mass flux and velocity | `gp` **and** a non-zero velocity magnitude | `402` |
 | Mass flux, scaled velocity | `gp`, no velocity magnitude | `403` |
+| Scaled to the gas phase, speed from `delta` | no `gp`, `delta > 0` for every (material, population) | `411` |
+| Mass flux, speed from `delta` | `gp`, no velocity magnitude, `delta > 0` for every (material, population) | `413` |
 
 | Key | Meaning |
 |---|---|
@@ -623,6 +625,7 @@ the 7-band tail (`R11 R22 R33 R12 R13 R23 omega`) is written on 3-D meshes only.
 | `Vp` | Velocity magnitude; or give `up`, `vp`, `wp` components and BCB computes it |
 | `Tp` | Particle temperature |
 | `krho`, `kV`, `kT` | Density / velocity / temperature scaling wrt the gas phase (variant `401`): `krho` the fraction of the flow of the mixture (gas and every dispersed phase) that the (material, population) takes |
+| `delta` | Acceleration length [cm]: the solver replaces `kV` by the speed ratio a particle released at rest reaches over this distance with its drag law. `> 0` for every (material, population) turns `401` into `411` and `403` into `413`, `delta` (in m) in field 2 in place of `kV`; unused by `402` |
 | `alphap`, `betap` | Injection direction angles |
 | `dp`, `rp`, `sigmap` | Particle diameter, radius and distribution width |
 | `distribution` | Size-distribution law (`Dirac`, `Normal`, `LogNormal`, `RosinRammler`), or the path of a file of size classes, one per line: particle radius [m] and mass fraction, normalised by the solver and read as a histogram (format in [Output Files](./output.md#id-reference), records `401`–`403`). With `sigmap = 0` a law name gives `Dirac`; a file is kept whatever `sigmap` is |
@@ -634,7 +637,14 @@ given by a mass flux (`gp`, `402`/`403`) add their fixed flow `G A`. BCB writes 
 `krho` and `G` after `ds` in every `401` record of the cell, and the solvers inject
 `krho/(1 - krho_tot) (mdot_gas + G A)` ([Output Files](./output.md#id-reference)). BCB stops on a cell whose
 `krho_tot` is 1 or more (an infinite or negative flow), on a negative `krho` and on a negative `gp`
-(`[ERROR] section [<s>] (inlet of the dispersed phases, BC 401): ...`).
+(`[ERROR] section [<s>] (inlet of the dispersed phases, BC 401): ...`). In this rule `411` counts as `401` and `413`
+as `403`.
+
+`delta` replaces `kV` only when it is `> 0` for every (material, population) of the phase. Given with `kV` on the same
+section, it overrides `kV` (`[ERROR] key <phase>-kV of section [<s>]: delta overrides kV ...`); `> 0` for some pairs
+only, it is not used and the record stays `401`/`403` with `kV` (`[ERROR] key <phase>-delta of section [<s>]: not
+used, it is 0 for some populations ...`). With `strict-keys = false` each is a `[WARNING]`, once per section and
+key. A negative or non-finite `delta` stops BCB whatever `strict-keys`.
 
 ```ini
 [dp_in]

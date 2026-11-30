@@ -269,8 +269,9 @@ contains
   !> A face of the 500 family seen by the dispersed phase `phase`, in its slot k: a symmetry (300, no payload),
   !> since the phase neither follows a manifold nor takes part in a gas-surface interaction, except the
   !> solid-propellant grain (gsi, BC 502) of a section that gives the phase's inlet keys: that face injects the
-  !> phase as an inlet does, from the same keys and defaults (build_inflow_outflow_dp), as a 401 record -- a fraction
-  !> krho of the grain's flow, the gas keeping the rest (correct_grain_flux); a mass flux (402/403) is refused. The phase's inlet
+  !> phase as an inlet does, from the same keys and defaults (build_inflow_outflow_dp), as a 401 record (411 with delta)
+  !> -- a fraction krho of the grain's flow, the gas keeping the rest (correct_grain_flux); a mass flux (402/403/413) is
+  !> refused. The phase's inlet
   !> keys on any other face of the family are refused, or reported once with strict-keys = false (the face then
   !> a symmetry). A manifold keeps its 501 in the fluid's file; write_dp_bc prints the slot's 300 for the phase.
   module procedure build_special_dp
@@ -294,7 +295,7 @@ contains
         call self % build_inflow_outflow_dp(k, sourceini, section, phase)
         ! The grain gives the phase a fraction of its flow, krho, and the gas the rest (correct_grain_flux): a
         ! mass flux (gp, BC 402/403) cannot be taken out of the burn-rate law, which the solver evaluates
-        if (self % dp(k) % id /= 401) then
+        if (self % dp(k) % id /= 401 .and. self % dp(k) % id /= 411) then
           write(id_txt,'(I0)') self % dp(k) % id
           write(*,'(A)') '[ERROR] key '//trim(prefix(phase))//'gp of section ['//trim(self % name)//']: not honoured by '// &
             'BC 502 (gsi): a solid-propellant grain injects the dispersed phase '//trim(phase % name)//' with '// &
@@ -357,7 +358,7 @@ contains
 
   !> The gas flow of a solid-propellant grain (gsi, BC 502) that also injects dispersed phases: the propellant's
   !> flow is shared, the phases take krho_tot of it -- the sum of krho over every (material, population) pair of
-  !> every dispersed phase entering through the cell (their 401 slots) -- and the gas the rest. The record's
+  !> every dispersed phase entering through the cell (their 401 and 411 slots) -- and the gas the rest. The record's
   !> first field, a*rhoGrain*SF, the propellant mass flux at pRef and the only factor of the gas flow (MOSE:
   !> mdot = [1] (p/pRef)^n), is multiplied by 1 - krho_tot. Called once per face cell, after every phase of the
   !> block has been built on it.
@@ -370,7 +371,7 @@ contains
     if (self % ig_id /= 502 .or. .not. allocated(self % dp)) return
     krho_tot = 0.0_R8
     do k = 1, size(self % dp)
-      if (self % dp(k) % id == 401) krho_tot = krho_tot + self % dp(k) % krho_sum
+      if (self % dp(k) % id == 401 .or. self % dp(k) % id == 411) krho_tot = krho_tot + self % dp(k) % krho_sum
     enddo
     if (krho_tot == 0.0_R8) return
     if (.not. (krho_tot < 1.0_R8)) then

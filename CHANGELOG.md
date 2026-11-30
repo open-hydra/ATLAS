@@ -41,6 +41,8 @@ All notable changes to ATLAS are listed here. The format follows
 - New keys: `d-stop`, `d-burnout`, `d-gen`, `T-burn`, `carry`, `carried`, `carried-0`, `residue`, `d-residue`.
 - GPB, a dispersed material's breakup model (`breakup`) and its constants, as rows of `<name>models.txt` for IGLOO.
   See [the models file](docs/user-guide/gpb/condensed-solid.md#the-constants-of-the-models-namemodelstxt).
+- BCB, `<phase>-delta`: the acceleration length [cm] of injected particles, in place of `kV`; the records `411`/`413`
+  (`401`/`403` with delta in field 2). See [Output Files](docs/user-guide/bcb/output.md).
 
 ### Changed
 
