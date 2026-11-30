@@ -1,10 +1,15 @@
 module intersection_mod
   ! Geometry utilities for the chimera overlap: the volume shared by two hexahedral
   ! cells by tetrahedral clipping, the point-in-hexahedron test, and basic vector ops.
+  ! For the cut overlap: triangles clipped by the 24 tetrahedra of a cell, with the
+  ! rules of a point lying on a plane, the moments of the clipped polygons, and the
+  ! volume and centroid of a cell from the same 24 tetrahedra.
   implicit none
   private
   public :: intersection_type, pointInsideHexahedron, hexOverlapVolume, FaceSelection, &
     TetrahedronVolume, cross_product, norm
+  public :: tet_planes_t, cellTetPlanes, clipTriangleByTet, polygonMoments, polygonCone, &
+    lexPositive, hexCentroid24
 
   ! Intersection object: donor/receiver IDs and volume info
   type :: intersection_type
@@ -14,6 +19,16 @@ module intersection_mod
     real(8)   :: volume_fraction
     logical   :: nodeinside(8)
   end type intersection_type
+
+  ! One of the 24 tetrahedra of a cell (hexTetrahedra) as four planes, for clipping
+  ! triangles: plane p is the face opposite vertex p
+  type :: tet_planes_t
+    real(8) :: m(3,4) = 0.d0       ! unit normals, oriented toward vertex p (inward)
+    real(8) :: q(3,4) = 0.d0       ! a vertex of plane p
+    real(8) :: lo(3) = 0.d0, hi(3) = 0.d0   ! bounding box
+    real(8) :: s = 0.d0            ! sign in the cell (hexTetrahedra); 0: flat, never clipped
+    logical :: incl(4) = .false.   ! a point on plane p (distance 0) is inside
+  end type tet_planes_t
 
   real(8), parameter :: toll1 = 1e-4
   real(8), parameter, public :: fs=10000000
@@ -280,6 +295,249 @@ contains
     real(8)                             :: vol
     vol = dot_product(T(:,2) - T(:,1), cross_product(T(:,3) - T(:,1), T(:,4) - T(:,1)))/6.d0
   end function tetSignedVolume
+
+  ! cellTetPlanes
+  ! The 24 tetrahedra of a cell (hexTetrahedra, nodes in the chimera order, translated
+  ! by -o) as planes for clipTriangleByTet. A plane shared by two tetrahedra has
+  ! opposite inward normals in them: a point on it is inside the one whose normal is
+  ! positive by lexPositive and outside the other, so it belongs to exactly one. With
+  ! boundary(f) the base plane of the four tetrahedra of face f (i-, i+, j-, j+, k-,
+  ! k+) is inclusive: a point on that face, a boundary of the block, is inside.
+  ! A flat tetrahedron (sign 0, or a face of zero area) keeps sign 0 and no planes.
+  subroutine cellTetPlanes(vertices, o, tp, boundary)
+    implicit none
+    real(8), dimension(3,8), intent(in)       :: vertices
+    real(8), dimension(3), intent(in)         :: o
+    type(tet_planes_t), dimension(24), intent(out) :: tp
+    logical, dimension(6), intent(in), optional :: boundary
+
+    integer, parameter :: opp(3,4) = reshape([2,3,4, 1,3,4, 1,2,4, 1,2,3], [3,4])
+    real(8) :: t(3,4,24), s(24), nrm(3), side, nn
+    integer :: n, p
+
+    call hexTetrahedra(vertices, o, t, s)
+    do n = 1, 24
+      tp(n)%lo = minval(t(:,:,n), dim=2)
+      tp(n)%hi = maxval(t(:,:,n), dim=2)
+      tp(n)%s  = s(n)
+      if (s(n) == 0.d0) cycle
+      do p = 1, 4
+        nrm  = cross_product(t(:,opp(2,p),n) - t(:,opp(1,p),n), t(:,opp(3,p),n) - t(:,opp(1,p),n))
+        side = dot_product(nrm, t(:,p,n) - t(:,opp(1,p),n))
+        nn   = norm(nrm)
+        if (side == 0.d0 .or. nn == 0.d0) then
+          tp(n)%s = 0.d0
+          exit
+        end if
+        if (side < 0.d0) nrm = -nrm
+        tp(n)%m(:,p)  = nrm/nn
+        tp(n)%q(:,p)  = t(:,opp(1,p),n)
+        tp(n)%incl(p) = lexPositive(tp(n)%m(:,p))
+      end do
+      if (tp(n)%s == 0.d0) then
+        tp(n)%m = 0.d0
+        tp(n)%q = 0.d0
+        tp(n)%incl = .false.
+        cycle
+      end if
+      if (present(boundary)) then
+        if (boundary((n - 1)/4 + 1)) tp(n)%incl(1) = .true.
+      end if
+    end do
+
+  end subroutine cellTetPlanes
+
+  ! lexPositive
+  ! Tie rule of a plane shared by two tetrahedra, whose inward unit normals are
+  ! opposite up to round-off: true for exactly one of m and -m, the one whose
+  ! largest-magnitude component is positive. Components within 1e-9 of the largest
+  ! count as equal and the first of them decides, so that two normals computed with
+  ! different round-off fall on the two sides.
+  logical function lexPositive(m)
+    implicit none
+    real(8), dimension(3), intent(in) :: m
+
+    real(8) :: mx
+    integer :: k
+
+    lexPositive = .false.
+    mx = maxval(abs(m))
+    do k = 1, 3
+      if (abs(m(k)) >= mx - 1.d-9*mx) then
+        lexPositive = m(k) > 0.d0
+        return
+      end if
+    end do
+
+  end function lexPositive
+
+  ! clipTriangleByTet
+  ! The part of triangle tri inside tetrahedron tp (coordinates of cellTetPlanes), as
+  ! the convex polygon poly(:,1:np) in the sense of tri; np = 0 when there is none.
+  ! Sutherland-Hodgman over the four planes, with d the distance to the plane: a vertex
+  ! with |d| < snap lies on it (d = 0), and a vertex on a plane is inside when the
+  ! plane is inclusive. nu, the unit normal of a triangle of the boundary of the other
+  ! block (out of it), decides a plane parallel to the triangle (|m . nu| > 1 - 1e-9):
+  ! inclusive when m . nu > 0, so that a triangle lying on a face between two cells
+  ! goes to the cell nu points into. A tetrahedron whose box lies farther than snap
+  ! from the triangle's box gives nothing at once.
+  subroutine clipTriangleByTet(tri, tp, snap, poly, np, nu)
+    implicit none
+    real(8), dimension(3,3), intent(in)  :: tri
+    type(tet_planes_t), intent(in)       :: tp
+    real(8), intent(in)                  :: snap
+    real(8), dimension(3,7), intent(out) :: poly
+    integer, intent(out)                 :: np
+    real(8), dimension(3), intent(in), optional :: nu
+
+    ! A convex polygon gains at most one vertex per plane (3 + 4); round-off cannot
+    ! make more than 13 from four passes
+    integer, parameter :: MAXV = 16
+    real(8) :: cur(3,MAXV), nxt(3,MAXV), d(MAXV), dn
+    logical :: ins(MAXV), inc
+    integer :: nc, nn, p, i, j
+
+    np = 0
+    poly = 0.d0
+    if (tp%s == 0.d0) return
+    if (any(minval(tri, dim=2) > tp%hi + snap) .or. any(tp%lo > maxval(tri, dim=2) + snap)) return
+
+    nc = 3
+    cur(:,1:3) = tri
+    do p = 1, 4
+      inc = tp%incl(p)
+      if (present(nu)) then
+        dn = dot_product(tp%m(:,p), nu)
+        if (abs(dn) > 1.d0 - 1.d-9) inc = dn > 0.d0
+      end if
+      do i = 1, nc
+        d(i) = dot_product(tp%m(:,p), cur(:,i) - tp%q(:,p))
+        if (abs(d(i)) < snap) d(i) = 0.d0
+        ins(i) = d(i) > 0.d0 .or. (d(i) == 0.d0 .and. inc)
+      end do
+      if (all(ins(1:nc))) cycle
+      if (.not. any(ins(1:nc))) return
+      nn = 0
+      do i = 1, nc
+        j = mod(i, nc) + 1
+        if (ins(i)) then
+          nn = nn + 1
+          nxt(:,nn) = cur(:,i)
+          if (.not. ins(j)) then
+            nn = nn + 1
+            nxt(:,nn) = cut(i, j)
+          end if
+        else if (ins(j)) then
+          nn = nn + 1
+          nxt(:,nn) = cut(j, i)
+        end if
+      end do
+      nc = nn
+      cur(:,1:nc) = nxt(:,1:nc)
+    end do
+
+    if (nc > 7) then
+      write(*,'(A,I0,A)') '[ERROR] clipTriangleByTet: a clipped triangle has ', nc, ' vertices (internal)'
+      stop 1
+    end if
+    np = nc
+    poly(:,1:np) = cur(:,1:np)
+
+  contains
+
+    ! Point of edge i-j on the plane, i inside and j outside (d(i) > d(j))
+    function cut(i, j) result(x)
+      integer, intent(in) :: i, j
+      real(8)             :: x(3)
+      x = cur(:,i) + (d(i)/(d(i) - d(j)))*(cur(:,j) - cur(:,i))
+    end function cut
+
+  end subroutine clipTriangleByTet
+
+  ! polygonMoments
+  ! Area vector S, area A and first moment X (area times centroid) of the polygon
+  ! poly(:,1:np), as the fan of triangles from its first vertex.
+  subroutine polygonMoments(poly, np, S, A, X)
+    implicit none
+    real(8), dimension(:,:), intent(in) :: poly
+    integer, intent(in)                 :: np
+    real(8), dimension(3), intent(out)  :: S, X
+    real(8), intent(out)                :: A
+
+    real(8) :: st(3), at
+    integer :: k
+
+    S = 0.d0
+    A = 0.d0
+    X = 0.d0
+    do k = 2, np - 1
+      st = 0.5d0*cross_product(poly(:,k) - poly(:,1), poly(:,k+1) - poly(:,1))
+      at = norm(st)
+      S = S + st
+      A = A + at
+      X = X + at*(poly(:,1) + poly(:,k) + poly(:,k+1))/3.d0
+    end do
+
+  end subroutine polygonMoments
+
+  ! polygonCone
+  ! Signed volume v and first moment m1 of the cone from x0 over the polygon
+  ! poly(:,1:np) (v > 0 when the polygon faces away from x0): summed over a closed
+  ! oriented surface, the enclosed volume and its first moment.
+  subroutine polygonCone(poly, np, x0, v, m1)
+    implicit none
+    real(8), dimension(:,:), intent(in) :: poly
+    integer, intent(in)                 :: np
+    real(8), dimension(3), intent(in)   :: x0
+    real(8), intent(out)                :: v
+    real(8), dimension(3), intent(out)  :: m1
+
+    real(8) :: vt
+    integer :: k
+
+    v  = 0.d0
+    m1 = 0.d0
+    do k = 2, np - 1
+      vt = dot_product(poly(:,1) - x0, cross_product(poly(:,k) - x0, poly(:,k+1) - x0))/6.d0
+      v  = v + vt
+      m1 = m1 + vt*(x0 + poly(:,1) + poly(:,k) + poly(:,k+1))/4.d0
+    end do
+
+  end subroutine polygonCone
+
+  ! hexCentroid24
+  ! Volume and centroid of a cell (nodes in the chimera order) as the polyhedron
+  ! bounded by the fans of its faces about their node means: the 24 tetrahedra of
+  ! hexTetrahedra weighted by their signed volumes, the same for either node order
+  ! (right- or left-handed). The volume equals the trilinear volume of compute_volume
+  ! (grid_mod) in exact arithmetic; the centroid is not the trilinear one on a cell with
+  ! twisted faces. A cell of zero volume gets vol = 0 and its node mean.
+  subroutine hexCentroid24(vertices, vol, x)
+    implicit none
+    real(8), dimension(3,8), intent(in) :: vertices
+    real(8), intent(out)                :: vol
+    real(8), dimension(3), intent(out)  :: x
+
+    real(8) :: t(3,4,24), s(24), sv, sumv, m(3)
+    integer :: n
+
+    call hexTetrahedra(vertices, vertices(:,1), t, s)
+    sumv = 0.d0
+    m    = 0.d0
+    do n = 1, 24
+      sv   = tetSignedVolume(t(:,:,n))
+      sumv = sumv + sv
+      m    = m + sv*(t(:,1,n) + t(:,2,n) + t(:,3,n) + t(:,4,n))/4.d0
+    end do
+    if (sumv == 0.d0) then
+      vol = 0.d0
+      x   = sum(vertices, dim=2)/8.d0
+      return
+    end if
+    vol = abs(sumv)
+    x   = vertices(:,1) + m/sumv
+
+  end subroutine hexCentroid24
 
   ! FaceSelection
   ! Return the 4 vertices of face `id` from 3x8 `vertices` in 3x4 `face`.
