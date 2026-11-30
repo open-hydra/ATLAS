@@ -54,7 +54,7 @@ contains
   !> Number of property lines following a header. The gas and solid files match
   !> the dispatch of MOSE_IO_BC::Check_BC exactly; a dispersed-phase file is
   !> written by ATLAS_BCB::write_dp_bc, which emits a property line only for a
-  !> connection, a chimera and a 401-403 inlet -- its walls and symmetries are a
+  !> connection, a chimera and a 401-403, 411 or 413 inlet -- its walls and symmetries are a
   !> bare header. A chimera (102/104) carries 1 + the donor count: the caller
   !> reads that header line itself.
   pure integer function prop_lines(t, dispersed) result(np)
@@ -69,7 +69,7 @@ contains
     case default
       if (dispersed) then
         select case(t)
-        case(401:403); np = 1
+        case(401:403, 411, 413); np = 1
         case default;  np = 0
         end select
       else

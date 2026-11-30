@@ -27,8 +27,8 @@ ONE_PROP |= {421, 501, 502, 503, 504, 505, 506}   # 421 Borda (Q2D), 5xx gsi rec
 FLAT = set()   # blocks of a 2D (x,y) bc.txt: faces 1-4 only
 
 # A dispersed-phase file carries a property line only under a connection, a
-# chimera and a 401-403 inlet.
-ONE_PROP_DP = {101, 103, 201, 401, 402, 403}
+# chimera and a 401-403, 411 or 413 inlet (411, 413: 401, 403 with delta in field 2).
+ONE_PROP_DP = {101, 103, 201, 401, 402, 403, 411, 413}
 
 
 def parse(path, dispersed=False):

@@ -163,8 +163,10 @@ module bcb_config_mod
   type, public :: bcb_dp_material_config_t
     integer :: npcp = 0
     logical :: has_gp = .false.
+    logical :: kV_given = .false.        ! kV given in the section: delta > 0 overrides it (build_inflow_outflow_dp)
     real(R8), allocatable :: krho(:)
     real(R8), allocatable :: kV(:)
+    real(R8), allocatable :: delta(:)    ! acceleration length [m] (deck: cm); > 0 everywhere: 411/413, field 2
     real(R8), allocatable :: kT(:)
     real(R8), allocatable :: gp(:)
     real(R8), allocatable :: up(:)
@@ -858,8 +860,8 @@ contains
     character(*),   intent(in)  :: section
     type(phase_t),  intent(in)  :: phase
     character(*),   intent(out) :: key
-    character(len=12), parameter :: names(19) = [character(len=12) :: 'krho', 'kV', 'kT', 'gp', 'up', 'vp', 'wp', &
-      'Vp', 'Tp', 'rp', 'dp', 'sigmap', 'ds', 'alphap', 'betap', 'rRes', 'Tsat', 'distribution', 'krho-file']
+    character(len=12), parameter :: names(20) = [character(len=12) :: 'krho', 'kV', 'delta', 'kT', 'gp', 'up', 'vp', &
+      'wp', 'Vp', 'Tp', 'rp', 'dp', 'sigmap', 'ds', 'alphap', 'betap', 'rRes', 'Tsat', 'distribution', 'krho-file']
     character(len=129) :: pn
     character(len=:), allocatable :: val
     integer :: i, error
@@ -904,6 +906,7 @@ contains
 
       allocate(cfg%materials(m)%krho(1:npcp))
       allocate(cfg%materials(m)%kV(1:npcp))
+      allocate(cfg%materials(m)%delta(1:npcp))
       allocate(cfg%materials(m)%kT(1:npcp))
       allocate(cfg%materials(m)%gp(1:npcp))
       allocate(cfg%materials(m)%up(1:npcp))
@@ -922,6 +925,7 @@ contains
 
       cfg%materials(m)%krho = 0.0_R8
       cfg%materials(m)%kV = 1.0_R8
+      cfg%materials(m)%delta = 0.0_R8
       cfg%materials(m)%kT = 1.0_R8
       cfg%materials(m)%gp = 0.0_R8
       cfg%materials(m)%up = 0.0_R8
@@ -938,9 +942,14 @@ contains
       cfg%materials(m)%Tsat = 0.0_R8
       cfg%materials(m)%distribution = ''
       cfg%materials(m)%has_gp = .false.
+      cfg%materials(m)%kV_given = .false.
 
       call get_population_reals(sourceini, section, trim(pn)//'krho', off, nall, cfg%materials(m)%krho, error)
       call get_population_reals(sourceini, section, trim(pn)//'kV',   off, nall, cfg%materials(m)%kV, error)
+      cfg%materials(m)%kV_given = error == 0
+      ! delta >= 0 and finite: the registry row (L2, L3), checked before this loader runs
+      call get_population_reals(sourceini, section, trim(pn)//'delta', off, nall, cfg%materials(m)%delta, error)
+      cfg%materials(m)%delta = cfg%materials(m)%delta * 1.0e-2_R8   ! cm -> m, as ds
       call get_population_reals(sourceini, section, trim(pn)//'kT',   off, nall, cfg%materials(m)%kT, error)
       call get_population_reals(sourceini, section, trim(pn)//'gp',   off, nall, cfg%materials(m)%gp, error)
       cfg%materials(m)%has_gp = error == 0
@@ -1287,9 +1296,9 @@ contains
     endif
 
     call bcb_registry%generate_markdown(trim(fileout), 'BCB Input Parameters', preamble= &
-      'Units: every value is SI (Pa, K, J/kg, kg m^-2 s^-1 for `g`, m/s, rad), with two exceptions: `ds` is in cm '// &
-      '(converted to m), and the angle `t` of `direction` is in degrees in `range`/`range<n>` and in the `*-file` '// &
-      'profiles (converted to rad). `alphap` and `betap` are written into the record as given.')
+      'Units: every value is SI (Pa, K, J/kg, kg m^-2 s^-1 for `g`, m/s, rad), with two exceptions: `ds` and `delta` '// &
+      'are in cm (converted to m), and the angle `t` of `direction` is in degrees in `range`/`range<n>` and in the '// &
+      '`*-file` profiles (converted to rad). `alphap` and `betap` are written into the record as given.')
 
   contains
 
@@ -1338,6 +1347,11 @@ contains
     subroutine add_dp_entries()
       call bcb_registry%add('bc-section', 'krho', dp_scalar, '0.0', 'Density ratios for dispersed populations.', '', .false.)
       call bcb_registry%add('bc-section', 'kV', dp_scalar, '1.0', 'Velocity scaling factors for dispersed populations.', '', .false.)
+      call bcb_registry%add('bc-section', 'delta', dp_scalar, '0.0', 'Acceleration length of the injected particles '// &
+                            '(cm; converted to m): > 0 replaces kV by the speed ratio a particle released at rest '// &
+                            'reaches over this distance (solver''s drag law). Given > 0 for every population of the '// &
+                            'phase, the record 401 becomes 411 and 403 becomes 413, with delta in field 2; not used by '// &
+                            '402.', '>=0', .false.)
       call bcb_registry%add('bc-section', 'kT', dp_scalar, '1.0', 'Temperature scaling factors for dispersed populations.','', .false.)
       call bcb_registry%add('bc-section', 'gp', dp_scalar, '0.0', 'Mass flux per dispersed population.', '', .false.)
       call bcb_registry%add('bc-section', 'up', dp_scalar, '0.0', 'x-velocity component per dispersed population.', '', .false.)
@@ -1359,8 +1373,9 @@ contains
       call bcb_registry%add('bc-section', 'rRes', dp_scalar, '0.0', 'Residual radius per dispersed population.', '', .false.)
       call bcb_registry%add('bc-section', 'Tsat', dp_scalar, '0.0', 'Saturation temperature per dispersed population.', '', .false.)
       ! read by get_population_reals (common/ini_values.f90), one token per (material, population) pair
-      call bcb_registry%set_per_population('bc-section', [character(len=6) :: 'krho', 'kV', 'kT', 'gp', 'up', 'vp', 'wp', &
-                                           'Vp', 'Tp', 'rp', 'dp', 'sigmap', 'ds', 'alphap', 'betap', 'rRes', 'Tsat'])
+      call bcb_registry%set_per_population('bc-section', [character(len=6) :: 'krho', 'kV', 'delta', 'kT', 'gp', 'up', &
+                                           'vp', 'wp', 'Vp', 'Tp', 'rp', 'dp', 'sigmap', 'ds', 'alphap', 'betap', &
+                                           'rRes', 'Tsat'])
     end subroutine add_dp_entries
 
     subroutine add_gsi_entries()

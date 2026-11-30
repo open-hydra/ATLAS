@@ -72,11 +72,16 @@ _DISPERSED = dict(_GAS)
 _DISPERSED.update({
     400: ("outlet", []),
     401: ("inlet, scaled on the gas", ["krho", "kV", "alphap", "betap", "kT", "rp", "sigmap",
-                                       "distribution", "ds"]),
+                                       "distribution", "ds", "G"]),
     402: ("inlet, mass flux and speed", ["gp", "|V|", "alphap", "betap", "Tp", "rp", "sigmap",
                                          "distribution", "ds"]),
     403: ("inlet, mass flux, speed scaled", ["gp", "kV", "alphap", "betap", "Tp", "rp",
                                              "sigmap", "distribution", "ds"]),
+    # 411, 413: 401, 403 whose field 2 is the acceleration length delta [m] in place of kV
+    411: ("inlet, scaled on the gas, speed from delta", ["krho", "delta", "alphap", "betap", "kT", "rp",
+                                                         "sigmap", "distribution", "ds", "G"]),
+    413: ("inlet, mass flux, speed from delta", ["gp", "delta", "alphap", "betap", "Tp", "rp",
+                                                 "sigmap", "distribution", "ds"]),
 })
 INTERFACES = (101, 102, 103, 104, 201)     # not a boundary: a face shared with other cells
 

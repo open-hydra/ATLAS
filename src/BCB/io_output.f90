@@ -410,8 +410,8 @@ module io_write_bc_mod
                 ! dp line -- the solver keys off the header id and would desync otherwise.
                 if (this % gp_id == 0 .and. k > 0) then
                 select case (this % dp(k) % id)
-                ! 400-series -> inlet/outlet
-                case(401:403)
+                ! 400-series -> inlet/outlet (411, 413: 401, 403 with delta in field 2)
+                case(401:403, 411, 413)
                   do i = 1, size(this % dp(k) % properties,3)
                     ! Only the direction slots (3 = alphap, 4 = betap) carry the huge() "unset"
                     ! sentinel (config.f90) and print as 'normal,' -- mirrors write_ig_bc.
@@ -424,8 +424,9 @@ module io_write_bc_mod
                   enddo
                   write(unitfile,'(X,A)',advance='no') trim(this % dp(k) % distribution(mm,p))
                   write(unitfile,'(ES24.16)',advance='no') this % dp(k) % ds(mm,p)
-                  ! 401: G, the sum of gp over the 402/403 records of the cell (mix_dp_inlets), after ds
-                  if (this % dp(k) % id == 401) write(unitfile,'(ES24.16)',advance='no') this % dp(k) % g_fixed
+                  ! 401, 411: G, the sum of gp over the 402/403/413 records of the cell (mix_dp_inlets), after ds
+                  if (this % dp(k) % id == 401 .or. this % dp(k) % id == 411) &
+                    write(unitfile,'(ES24.16)',advance='no') this % dp(k) % g_fixed
                   write(unitfile,'(A)') ''
 
                 end select
