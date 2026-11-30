@@ -1196,6 +1196,25 @@ set_tests_properties(DP-mixture-401 PROPERTIES
     ENVIRONMENT "${_TEST_ENV}"
 )
 
+# ---- BCB : DP-injection-delta (the acceleration length delta: records 411 and 413) ----------------------------
+# DP-basic's mesh and phase: krho and delta 2.3 cm, no kV -> 411 with 2.3e-2 m in field 2 (10 fields); gp, Tp and
+# delta 0.5 cm, no speed -> 413 with 0.5e-2 m in field 2 (9 fields). run.sh: delta absent and delta 0 give the same
+# 401/403 file, identical to the 411/413 one but code and field 2; kV given as well (delta overrides kV) refused,
+# one WARNING with strict-keys = false; a 402 ignores delta in silence; a negative or non-finite delta refused;
+# populations/: one delta per (material, population) pair, 0 for one pair refused / one WARNING (403 with kV);
+# DP-mixture-401's deck: 411 counts in krho_tot, 413 in G; DP-gsi-grain-flow's deck: the grain writes 411 and its
+# gas-bc.txt is unchanged (411 counts in the grain's gas flow). check_delta.py reads the records.
+add_test(
+    NAME    DP-injection-delta
+    COMMAND bash run.sh ${CMAKE_SOURCE_DIR}
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/BCB/DP-injection-delta"
+)
+set_tests_properties(DP-injection-delta PROPERTIES
+    LABELS      "BCB;regression"
+    TIMEOUT     600
+    ENVIRONMENT "${_TEST_ENV}"
+)
+
 # ---- BCB : DP-distribution-missing (a size-distribution file that does not exist) ----
 # DP-basic with drop-sigmap = 0.0 and drop-distribution = ./missing-dist.txt on injCH4 (mesh.tec
 # and drop-phase.txt are symlinks to DP-basic's). sigmap = 0 turns only a law name into Dirac, so
