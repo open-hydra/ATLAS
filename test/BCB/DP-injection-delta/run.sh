@@ -89,14 +89,19 @@ copy _run-pop-none $POP && sed -i '/^drop-delta = /d' _run-pop-none/input.ini &&
 $CHECK records _run-pop-none/fromATLAStoSolver/drop-bc.txt 1 1 403 9 1.0 || fail pop-none
 same _run-pop-none/fromATLAStoSolver/drop-bc.txt _run-partial-lenient/fromATLAStoSolver/drop-bc.txt
 
-# the mixture rule (DP-mixture-401's deck): partE 411 counts in krho_tot as a 401, partG 413 in G as a 403
+# the mixture rule (DP-mixture-401's deck): partE 411 counts in krho_tot as a 401, partG 413 in G as a 403; a radius
+# for every phase on both inlets and partG's temperature, so that the solvers read the records (that deck gives neither)
 M=../DP-mixture-401
 copy _run-mix $M/input.ini $M/mesh.tec $M/partE-phase.txt $M/partL-phase.txt $M/partG-phase.txt
-sed -i -e 's/^partE-kV = 0.80$/partE-delta = 1.0/' -e 's/^partG-Vp = 50.0$/partG-delta = 0.5/' _run-mix/input.ini
+sed -i -e 's/^partE-kV = 0.80$/partE-delta = 1.0\npartE-rp = 1.0e-5/' -e 's/^partL-kV = 0.80$/&\npartL-rp = 2.0e-5/' \
+       -e 's/^partG-Vp = 50.0$/partG-delta = 0.5\npartG-Tp = 2300.0\npartG-rp = 3.0e-5/' \
+       -e '/^\[injOX\]$/,/^type = inlet$/s/^type = inlet$/&\npartE-rp = 1.0e-5\npartL-rp = 2.0e-5\npartG-rp = 3.0e-5/' \
+       _run-mix/input.ini
+test "$(grep -c -e '^part[ELG]-rp = ' -e '^partG-Tp = ' _run-mix/input.ini)" -eq 7 || fail "_run-mix: deck edit"
 done_ok _run-mix
-$CHECK records _run-mix/fromATLAStoSolver/partE-bc.txt 3 1 411 10 cm:1.0 1~0.4 10=7.0 || fail mix
-$CHECK records _run-mix/fromATLAStoSolver/partL-bc.txt 3 1 401 10 0.80 1~0.6 10=7.0 || fail mix
-$CHECK records _run-mix/fromATLAStoSolver/partG-bc.txt 3 1 413 9 cm:0.5 1=7.0 || fail mix
+$CHECK records _run-mix/fromATLAStoSolver/partE-bc.txt 3 1 411 10 cm:1.0 1~0.4 10=7.0 6=1.0e-5 || fail mix
+$CHECK records _run-mix/fromATLAStoSolver/partL-bc.txt 3 1 401 10 0.80 1~0.6 10=7.0 6=2.0e-5 || fail mix
+$CHECK records _run-mix/fromATLAStoSolver/partG-bc.txt 3 1 413 9 cm:0.5 1=7.0 5=2300.0 6=3.0e-5 || fail mix
 
 # the grain (DP-gsi-grain-flow's deck): 411 is the grain's inlet record and counts in its gas flow as a 401: gas-bc.txt
 # is the file without delta, drop-bc.txt and ash-bc.txt differ from theirs in the code and field 2 of the grain records
