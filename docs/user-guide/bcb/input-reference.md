@@ -1,6 +1,6 @@
 # BCB Input Parameters
 
-Units: every value is SI (Pa, K, J/kg, kg m^-2 s^-1 for `g`, m/s, rad), with two exceptions: `ds` is in cm (converted to m), and the angle `t` of `direction` is in degrees in `range`/`range<n>` and in the `*-file` profiles (converted to rad). `alphap` and `betap` are written into the record as given.
+Units: every value is SI (Pa, K, J/kg, kg m^-2 s^-1 for `g`, m/s, rad), with two exceptions: `ds` and `delta` are in cm (converted to m), and the angle `t` of `direction` is in degrees in `range`/`range<n>` and in the `*-file` profiles (converted to rad). `alphap` and `betap` are written into the record as given.
 
 
 ## ATLAS-Parameters
@@ -118,6 +118,7 @@ Units: every value is SI (Pa, K, J/kg, kg m^-2 s^-1 for `g`, m/s, rad), with two
 | eps | 0.0 |  |  no | Wall emissivity. |
 | krho | 0.0 |  |  no | Density ratios for dispersed populations. |
 | kV | 1.0 |  |  no | Velocity scaling factors for dispersed populations. |
+| delta | 0.0 | >=0 |  no | Acceleration length of the injected particles (cm; converted to m): > 0 replaces kV by the speed ratio a particle released at rest reaches over this distance (solver's drag law). Given > 0 for every population of the phase, the record 401 becomes 411 and 403 becomes 413, with delta in field 2; not used by 402. |
 | kT | 1.0 |  |  no | Temperature scaling factors for dispersed populations. |
 | gp | 0.0 |  |  no | Mass flux per dispersed population. |
 | up | 0.0 |  |  no | x-velocity component per dispersed population. |

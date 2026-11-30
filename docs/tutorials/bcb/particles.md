@@ -106,6 +106,10 @@ ATLAS BCB
 - `402`: `gp`, the speed, `alphap` = 26 and `betap` normal, `Tp`, the radius 0.005 m (`drop-dp` is a diameter: BCB
   writes half of it), `sigmap`, and `Dirac`: a `Normal` distribution of width 0 is one size.
 
+In place of `kV`, `drop-delta` (cm) gives the acceleration length of the particles: the solver takes the speed ratio
+a particle released at rest reaches over it with its drag law. `drop-delta = 2.3` in place of `drop-kV = 0.80` turns the
+`401` into a `411`, the same record with 2.3e-2 (m) in field 2; a `403` becomes a `413` likewise; a `402` does not use it.
+
 A dispersed phase with several materials or populations repeats the whole table once per (material, population) pair;
 see [BCB Output](../../user-guide/bcb/output.md).
 
@@ -113,6 +117,7 @@ see [BCB Output](../../user-guide/bcb/output.md).
 
 - Several materials and populations: `alumina 2` and `water 1` in `drop-phase.txt` make three (material, population)
   pairs, and a key may take one value per pair (`drop-Tp = 450 460 470`): the case `test/BCB/DP-population-list`.
+- The acceleration length `delta` (`411`, `413`), per population too: the case `test/BCB/DP-injection-delta`.
 - A gas and its particles in one case: `test/BCB/IG+CD`.
 
 ---

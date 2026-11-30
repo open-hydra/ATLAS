@@ -247,24 +247,26 @@ Turbulence suffix:
 
 ---
 
-### `401`–`403` — Inlet / Outlet (ICE/IGLOO solvers)  
+### `401`–`403`, `411`, `413` — Inlet / Outlet (ICE/IGLOO solvers)  
 
 !!! warning "A dispersed-phase file repeats its boundary table"
     A dispersed phase carries one or more **materials**, each with a number of
     **populations**, declared in `<prefix>phase.txt` as `<material> <npCP>` after
     the phase-type line. BCB writes the whole boundary table once per (material,
     population) pair, block by block: the copies are identical in geometry and
-    differ only in the payload of their `401`–`403` records. A phase with two
+    differ only in the payload of their `401`–`403`, `411`, `413` records. A phase with two
     materials, one of them in two populations, therefore produces three copies of
     every boundary cell, and the solver reads them back in that order.
 
-| ID | Payload fields (7 numeric values + 1 string + 1 numeric, in order; `401` one numeric more, `G`) |
+| ID | Payload fields (7 numeric values + 1 string + 1 numeric, in order; `401` and `411` one numeric more, `G`) |
 |----|-------------------------------------|
 | `401` | `krho/(1 - krho_tot), kV, alphap, betap, kT, rp, sigmap, distribution, ds, G` |
 | `402` | `gp, velocity_magnitude, alphap, betap, Tp, rp, sigmap, distribution, ds` |
 | `403` | `gp, kV, alphap, betap, Tp, rp, sigmap, distribution, ds` |
+| `411` | `krho/(1 - krho_tot), delta, alphap, betap, kT, rp, sigmap, distribution, ds, G` |
+| `413` | `gp, delta, alphap, betap, Tp, rp, sigmap, distribution, ds` |
 
-Field key: `krho`/`kV`/`kT` = scaling coefficients for mass/velocity/temperature wrt the gaseous phase; `krho_tot` = the sum of `krho` over every (material, population) of every `401` record of the cell, in the files of all the dispersed phases; `G` = the sum of `gp` over every (material, population) of every `402`/`403` record of the cell, in all those files [kg m⁻² s⁻¹], the gas not included: the solvers inject `krho/(1 - krho_tot) (mdot_gas + G A)` per (material, population), `A` the area of the face cell (the mixture rule; a solver refuses a `401` record without `G`, written by an earlier BCB); `gp` = mass flux; `alphap`/`betap` = direction angles; `Tp` = particle temperature; `rp` = particle radius; `sigmap` = width of the size law (standard deviation of the diameter [m] for `Normal` and `LogNormal`, spread exponent for `RosinRammler`); `distribution` = size-distribution law (a string); `ds` = injection-point spacing (last token, meters).
+Field key: `krho`/`kV`/`kT` = scaling coefficients for mass/velocity/temperature wrt the gaseous phase; `delta` = acceleration length [m] of `411`/`413`, in place of `kV` (see the note below); `krho_tot` = the sum of `krho` over every (material, population) of every `401`/`411` record of the cell, in the files of all the dispersed phases; `G` = the sum of `gp` over every (material, population) of every `402`/`403`/`413` record of the cell, in all those files [kg m⁻² s⁻¹], the gas not included: the solvers inject `krho/(1 - krho_tot) (mdot_gas + G A)` per (material, population), `A` the area of the face cell (the mixture rule; a solver refuses a `401` record without `G`, written by an earlier BCB); `gp` = mass flux; `alphap`/`betap` = direction angles; `Tp` = particle temperature; `rp` = particle radius; `sigmap` = width of the size law (standard deviation of the diameter [m] for `Normal` and `LogNormal`, spread exponent for `RosinRammler`); `distribution` = size-distribution law (a string); `ds` = injection-point spacing (last token, meters).
 
 !!! note "Direction angles"
     For normal injection, write `normal,` in place of numeric `alphap` and `betap`.
@@ -286,6 +288,9 @@ Field key: `krho`/`kV`/`kT` = scaling coefficients for mass/velocity/temperature
 
 !!! note "Injection spacing `ds` (9th field)"
     Per-population injection-point spacing in **meters** (the BCB `ds` input option is in cm and converted on write). `0.00000E+00` (option unset) tells the solver to fall back to its global `[IGLOO-BC] ds`; a positive value activates per-cell spacing for this population.
+
+!!! note "Acceleration length `delta` (2nd field of `411` and `413`)"
+    `411` and `413` are `401` and `403` whose field 2 is the acceleration length `delta` in **meters** (the BCB `delta` input option is in cm and converted on write) in place of `kV`; every other field, and the mixture rule (`411` counts as `401`, `413` as `403`), is theirs. The solver takes for the particles the speed ratio that a particle released at rest reaches over the distance `delta` with its own drag law, in place of the fixed `kV`. BCB writes them when the section gives `delta > 0` for every (material, population) of the phase; with `delta` absent or 0 the records stay `401`/`403`, byte for byte as without the key. A `402` (speed given) does not use `delta`.
 
 Example (DP inlet, `id = 402`, `Dirac`, `ds` unset):
 
@@ -312,8 +317,8 @@ All five IDs are produced by the single `gsi` marker; BCB selects the variant
 from the keys present in the section (see [BC Types](./bc-types.md#gsi)).
 
 They are written in the fluid's file. In a dispersed phase's file a gsi face is a `300` record (no payload), or,
-on a solid-propellant grain (`502`) whose section gives inlet keys of that phase, a `401` record with the inlet
-payload; the grain's `502` record then carries its propellant mass flux times `1 − krho_tot`, the gas flow left by
+on a solid-propellant grain (`502`) whose section gives inlet keys of that phase, a `401` record (`411` with `delta`)
+with the inlet payload; the grain's `502` record then carries its propellant mass flux times `1 − krho_tot`, the gas flow left by
 the dispersed phases entering through the cell (see [Dispersed phase on a gsi face](./bc-types.md#dispersed-phase-on-a-gsi-face)).
 A grain applied as an inlet (`grain-wall = F`, the default) is also a `401` record, with `krho` 0, for a phase it does not inject.
 
