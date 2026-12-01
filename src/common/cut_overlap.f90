@@ -396,7 +396,8 @@ contains
     ijk = 0
   end subroutine locate_point
 
-  ! Mean cell size over the interior cells of A whose node mean lies inside B, and over those of B inside A
+  ! Mean cell size over the interior cells of A whose node mean lies inside B, and over those of B inside A; a block
+  ! with no such cell is not measured there (huge): the other block owns, the lower one when neither is measured
   subroutine owner_measure(blk, iA, iB, snap, hA, hB)
     class(block_type), intent(in) :: blk(:)
     integer, intent(in) :: iA, iB
@@ -420,7 +421,11 @@ contains
         hm = hm + cell_size(a, i, j, k)
         cnt = cnt + 1
       enddo; enddo; enddo
-      if (cnt > 0) hm = hm/cnt
+      if (cnt > 0) then
+        hm = hm/cnt
+      else
+        hm = huge(1.d0)
+      endif
     end subroutine mean_inside
   end subroutine owner_measure
 
