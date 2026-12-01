@@ -26,6 +26,10 @@ program cut_geometry_check
   end type map_t
 
   integer :: nfail = 0
+  ! the partners of the reference implementation (test/common/cut_geometry_partners.txt, the first argument)
+  integer :: nref = 0
+  character(len=8) :: refname(1000)
+  integer :: refgrp(6,1000)
   ! the node plane i = taper_i of the next block built shrunk in y and z about taper_c by taper_f (none when < 0)
   integer :: taper_i = -1
   real(8) :: taper_f(2) = 1.d0, taper_c(2) = 0.5d0
@@ -33,6 +37,7 @@ program cut_geometry_check
   integer :: warp_i = -1
   real(8) :: warp_x = 0.d0
 
+  call read_partners()
   ! cut cells, retired cells, pieces, merged groups; on Aeq0.5, A0e0.5 and A0e1e-6 a layer of cut cells has the open
   ! fraction 0.5 in exact arithmetic, not small under the band; then the owner measure of G and of H (the mean cell
   ! size over the cells whose node mean lies inside the other block) of the reference implementation
@@ -56,6 +61,7 @@ program cut_geometry_check
   call owner_of_a_thin_overlap()
   call owner_by_node_mean()
   call frame_of_a_tapered_block()
+  call partners_by_position()
   call flat_and_inverted_cells()
 
   if (nfail > 0) then
@@ -74,6 +80,26 @@ contains
       write(*,'(A)') '  FAIL: '//what
     endif
   end subroutine check
+
+  ! The merged groups of the reference implementation, from the file named by the first argument
+  subroutine read_partners()
+    character(len=600) :: path
+    character(len=200) :: line
+    integer :: u, ios
+    call get_command_argument(1, path)
+    open(newunit=u, file=trim(path), status='old', action='read', iostat=ios)
+    call check(ios == 0, 'the partners of the reference implementation: cannot open "'//trim(path)//'"')
+    if (ios /= 0) return
+    do
+      read(u,'(A)',iostat=ios) line
+      if (ios /= 0) exit
+      if (len_trim(line) == 0 .or. line(1:1) == '#') cycle
+      nref = nref + 1
+      read(line,*) refname(nref), refgrp(:,nref)
+    enddo
+    close(u)
+    call check(nref == 735, 'the partners of the reference implementation: not 735 groups')
+  end subroutine read_partners
 
   ! round half to even (the rounding of the maps' cell counts)
   integer function rnd(x)
@@ -287,7 +313,7 @@ contains
     type(cut_face_mask_t) :: m105(6), m106(6)
     type(cut_result_t) :: res
     real(8) :: snap, hG, hH, hc, mG, mH
-    integer :: npieces, p, g, i, j, k, nbad
+    integer :: npieces, p, g, i, j, k, nbad, t, nref1
     integer :: s(3), q(3)
     character(len=200) :: tag
     call build_pair(name, blk, m105, m106)
@@ -339,6 +365,23 @@ contains
       endif
     enddo
     call check(nbad == 0, trim(tag)//'a merged group breaks the merging rules')
+    ! the partner of every small cell the reference implementation merges with a margin above 1e-6
+    nbad = 0
+    nref1 = 0
+    do t = 1, nref
+      if (refname(t) /= name) cycle
+      nref1 = nref1 + 1
+      do g = 1, res%ngroup
+        if (all(res%gsmall(:,g) == refgrp(1:3,t))) exit
+      enddo
+      if (g > res%ngroup) then
+        nbad = nbad + 1
+      elseif (.not. all(res%gpart(:,g) == refgrp(4:6,t))) then
+        nbad = nbad + 1
+      endif
+    enddo
+    write(*,'(A,A10,A,I0,A,I0)') '  ', name, ' partners compared with the reference ', nref1, ', different ', nbad
+    call check(nbad == 0, trim(tag)//'a partner differs from the reference implementation''s')
     ! donors
     hc = min(hG, hH)
     call donors(res%ret, res%nret, blk(2), 'retired', .true., hc, tag)
@@ -727,5 +770,47 @@ contains
     call masks(blk(2)%dim, [.true., .false., .true., .false., .false., .false.], m105)
     call masks(blk(1)%dim, [.false., .false., .false., .false., .false., .false.], m106)
   end subroutine tapered_pair
+
+  ! ------------------------------------------------------------------------------- partners by their positions
+
+  ! A partner is scored by its 24-tetrahedron centroid when untouched and by its open centroid when cut.
+  ! 1. G = [0, 2]^2 x [0, 1] of 2 x 2 x 1 cells, its node plane i = 0 shrunk in y about 1.5 by 0.5: the cells (1, j)
+  !    keep their node mean, their centroid moves to x = 0.556; H = [1.2, 2]^2 x [0, 1] cuts (2, 2) to 0.36, with
+  !    the piece normal (-1, -1, 0): by node means its neighbours i- and j- score alike, by centroids j- leads.
+  ! 2. G = [0, 3] x [0, 2] x [0, 1] of 3 x 2 x 1 cells, H = [0.55, 2.7] x [0.4, 2] x [0, 1]: (2, 1) is cut to 0.4 with
+  !    the piece normal (0, -1, 0), its neighbours i- and i+ are cut to 0.73 and 0.58 and score alike by their
+  !    centroids (the first, i-, is taken), while their open centroids lie at y = 0.426 and 0.355; (3, 2), cut to
+  !    0.3, then takes (3, 1).
+  subroutine partners_by_position()
+    type(block_type) :: blk(2)
+    type(cut_face_mask_t) :: m105(6), m106(6)
+    type(cut_result_t) :: res
+    integer :: g, nok
+    call tapered_pair(blk, m105, m106)
+    call cut_pair(blk, 2, 1, m105, m106, 1.d-13, res)
+    call check(res%ierr == 0, 'partners by position, 1: cut_pair stopped: '//trim(res%msg))
+    if (res%ierr == 0) then
+      write(*,'(A,I0,A,3I2,A,3I2)') '  partners by position, 1: groups ', res%ngroup, ', ', res%gsmall(:,1), ' ->', &
+        res%gpart(:,1)
+      call check(res%ngroup == 1 .and. all(res%gsmall(:,1) == [2, 2, 1]) .and. all(res%gpart(:,1) == [2, 1, 1]), &
+        'partners by position, 1: (2, 2, 1) not merged with (2, 1, 1), its neighbour by centroids')
+    endif
+    call make_block(blk(1), [3, 2, 1], box_map([0.d0, 0.d0, 0.d0], [3.d0, 2.d0, 1.d0]))
+    call make_block(blk(2), [20, 16, 1], box_map([0.55d0, 0.4d0, 0.d0], [2.15d0, 1.6d0, 1.d0]))
+    call masks(blk(2)%dim, [.true., .true., .true., .false., .false., .false.], m105)
+    call masks(blk(1)%dim, [.false., .false., .false., .false., .false., .false.], m106)
+    call cut_pair(blk, 2, 1, m105, m106, 1.d-13, res)
+    call check(res%ierr == 0, 'partners by position, 2: cut_pair stopped: '//trim(res%msg))
+    if (res%ierr == 0) then
+      nok = 0
+      do g = 1, res%ngroup
+        if (all(res%gsmall(:,g) == [2, 1, 1]) .and. all(res%gpart(:,g) == [1, 1, 1])) nok = nok + 1
+        if (all(res%gsmall(:,g) == [3, 2, 1]) .and. all(res%gpart(:,g) == [3, 1, 1])) nok = nok + 1
+      enddo
+      write(*,'(A,I0,A,I0)') '  partners by position, 2: groups ', res%ngroup, ', as expected ', nok
+      call check(res%ngroup == 2 .and. nok == 2, 'partners by position, 2: not (2, 1, 1) -> (1, 1, 1) and ' // &
+        '(3, 2, 1) -> (3, 1, 1)')
+    endif
+  end subroutine partners_by_position
 
 end program cut_geometry_check
