@@ -1966,6 +1966,9 @@ set_tests_properties(cut-clip PROPERTIES
 # mean, not its centroid.
 # A right-handed block whose node plane i = 0 is shrunk (its ghost nodes turned over) is cut as right-handed: the
 # frame sign is that of its cells' signed volumes.
+# The partner of every small cell the reference implementation merges with a score margin above 1e-6 (735 groups,
+# test/common/cut_geometry_partners.txt, the program's argument), and two pairs where the partner's position decides:
+# centroid against node mean, and the untouched centroid of two cut neighbours.
 add_executable(cut_geometry_check common/cut_geometry_check.f90 ${CMAKE_SOURCE_DIR}/src/common/grid.f90
     ${CMAKE_SOURCE_DIR}/src/common/geometry_intersection.f90 ${CMAKE_SOURCE_DIR}/src/common/cut_overlap.f90)
 target_link_libraries(cut_geometry_check PRIVATE ORION)
@@ -1983,7 +1986,7 @@ set_target_properties(cut_geometry_check PROPERTIES
 target_include_directories(cut_geometry_check BEFORE PRIVATE
     $<BUILD_INTERFACE:${CMAKE_Fortran_MODULE_DIRECTORY}/cut_geometry_check>
     $<BUILD_INTERFACE:${CMAKE_Fortran_MODULE_DIRECTORY}>)
-add_test(NAME cut-geometry COMMAND cut_geometry_check)
+add_test(NAME cut-geometry COMMAND cut_geometry_check ${CMAKE_SOURCE_DIR}/test/common/cut_geometry_partners.txt)
 set_tests_properties(cut-geometry PROPERTIES
     LABELS      "BCB;regression"
     TIMEOUT     120
