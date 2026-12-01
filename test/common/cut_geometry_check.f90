@@ -601,7 +601,164 @@ contains
     call check(abs(wmin - 0.0078125d0) <= 1.d-15, trim(tag)//': smallest 105 weight 1/128')
     call check(abs(sopen - 0.738525390625d0) <= 2.3d-13*V*82, trim(tag)//': sum of the open volumes of the cut cells')
     call check(abs(scut - 0.823974609375d0) <= 2.3d-13*V*100, trim(tag)//': volume of G inside H')
+    call box_positions(blk, res, merge([1.d0, 1.d0, -1.d0], [1.d0, 1.d0, 1.d0], mirror == 1), &
+      merge([1.d0, 1.d0, -1.d0], [1.d0, 1.d0, 1.d0], mirror == 2), tag)
   end subroutine box_pair
+
+  ! ------------------------------------------------------------------------------------ positions of the box pair
+
+  ! Bounds of the nodes of cell (i, j, k) of b
+  subroutine node_box(b, i, j, k, lo, hi)
+    type(block_type), intent(in) :: b
+    integer, intent(in) :: i, j, k
+    real(8), intent(out) :: lo(3), hi(3)
+    integer :: a, bb, c
+    lo = huge(1.d0)
+    hi = -huge(1.d0)
+    do c = k - 1, k; do bb = j - 1, j; do a = i - 1, i
+      lo = min(lo, b%node(a,bb,c)%c(1:3))
+      hi = max(hi, b%node(a,bb,c)%c(1:3))
+    enddo; enddo; enddo
+  end subroutine node_box
+
+  ! The box pair's positions against their closed forms (boxes of G and H: axis-aligned, dyadic): the position of every
+  ! cell (its centre, or for a cut cell the centroid of the box minus H), the open vector and centroid of every listed
+  ! face (the face rectangle minus H's section, closed faces 0 and the centre), the vector and centroid of every piece
+  ! (the facelet of H within the cell of G) and the piece sum of every cell; the open volume of every cut cell. sG, sH:
+  ! the sign of each axis along increasing index (-1 on a mirrored axis). Tolerances of the known-answer pair (measured
+  ! x 100): positions 1.2e-11 h, volumes 2.3e-13 V, face vectors 2.2e-13 h_G^2, piece vectors and sums 4e-13 h_H^2
+  subroutine box_positions(blk, res, sG, sH, tag)
+    type(block_type), intent(in) :: blk(2)
+    type(cut_result_t), intent(in) :: res
+    real(8), intent(in) :: sG(3), sH(3)
+    character(len=*), intent(in) :: tag
+    real(8) :: hlo(3), hhi(3), clo(3), chi(3), olo(3), ohi(3), V, vo, xe(3), hG, hH, h
+    real(8) :: dpos, dvo, dfv, dfx, dpv, dpx, dps, X, rlo(3), rhi(3), ae, ac, ce(3), cc(3), fe(3), nrm(3)
+    real(8), allocatable :: pe(:,:,:,:)
+    integer :: i, j, k, t, d, a1, a2, lo(3), up(3), q, fH, hc(3), gc(3), nbadc
+    logical :: closed
+    integer, allocatable :: np(:,:,:)
+    hG = 0.25d0
+    hH = 0.1875d0
+    h = hH
+    ! H's box
+    hlo = huge(1.d0)
+    hhi = -huge(1.d0)
+    do k = 1, res%nH(3); do j = 1, res%nH(2); do i = 1, res%nH(1)
+      call node_box(blk(2), i, j, k, clo, chi)
+      hlo = min(hlo, clo)
+      hhi = max(hhi, chi)
+    enddo; enddo; enddo
+    ! cells
+    dpos = 0.d0
+    dvo = 0.d0
+    nbadc = 0
+    do k = 1, res%nG(3); do j = 1, res%nG(2); do i = 1, res%nG(1)
+      call node_box(blk(1), i, j, k, clo, chi)
+      V = product(chi - clo)
+      olo = max(clo, hlo)
+      ohi = min(chi, hhi)
+      vo = 0.d0
+      if (all(ohi > olo)) vo = product(ohi - olo)
+      xe = 0.5d0*(clo + chi)
+      if (res%cls(i,j,k) == 1 .and. (V - vo)/V > 1.d-10) xe = (V*xe - vo*0.5d0*(olo + ohi))/(V - vo)
+      if (vo >= V .neqv. res%cls(i,j,k) == 2) nbadc = nbadc + 1
+      if (res%cls(i,j,k) == 1) dvo = max(dvo, abs(res%vopen(i,j,k) - (V - vo))/V)
+      dpos = max(dpos, norm(res%xpos(:,i,j,k) - xe)/hG)
+    enddo; enddo; enddo
+    ! listed faces
+    dfv = 0.d0
+    dfx = 0.d0
+    do t = 1, res%nface
+      d = res%fkey(1,t)
+      lo = res%fkey(2:4,t)
+      up = lo
+      up(d) = lo(d) + 1
+      ! closed: a retired cell on either side, or H's section covers the whole face
+      closed = .false.
+      if (lo(d) >= 1) closed = res%cls(lo(1),lo(2),lo(3)) == 2
+      if (up(d) <= res%nG(d)) closed = closed .or. res%cls(up(1),up(2),up(3)) == 2
+      a1 = merge(2, 1, d == 1)
+      a2 = merge(2, 3, d == 3)
+      ! the face's rectangle from the cell on its upper side (lo(d) + 1), or the lower one on the block's last plane
+      if (lo(d) < res%nG(d)) then
+        lo(d) = lo(d) + 1
+        call node_box(blk(1), lo(1), lo(2), lo(3), rlo, rhi)
+        X = merge(rlo(d), rhi(d), sG(d) > 0.d0)
+      else
+        call node_box(blk(1), lo(1), lo(2), lo(3), rlo, rhi)
+        X = merge(rhi(d), rlo(d), sG(d) > 0.d0)
+      endif
+      ae = (rhi(a1) - rlo(a1))*(rhi(a2) - rlo(a2))
+      ce = 0.5d0*(rlo + rhi)
+      ce(d) = X
+      ac = 0.d0
+      cc = 0.d0
+      if (X >= hlo(d) .and. X <= hhi(d)) then
+        olo = max(rlo, hlo)
+        ohi = min(rhi, hhi)
+        if (ohi(a1) > olo(a1) .and. ohi(a2) > olo(a2)) then
+          ac = (ohi(a1) - olo(a1))*(ohi(a2) - olo(a2))
+          cc = 0.5d0*(olo + ohi)
+          cc(d) = X
+        endif
+      endif
+      fe = 0.d0
+      xe = ce
+      if (.not. closed .and. ae - ac > 1.d-13*ae) then
+        fe(d) = sG(d)*(ae - ac)
+        xe = (ae*ce - ac*cc)/(ae - ac)
+      endif
+      dfv = max(dfv, norm(res%fs(:,t) - fe)/hG**2)
+      dfx = max(dfx, norm(res%fx(:,t) - xe)/hG)
+    enddo
+    ! pieces, and their sum per cell
+    allocate(pe(3,res%nG(1),res%nG(2),res%nG(3)), np(res%nG(1),res%nG(2),res%nG(3)))
+    pe = 0.d0
+    np = 0
+    dpv = 0.d0
+    dpx = 0.d0
+    do q = 1, res%npc
+      hc = res%ph(1:3,q)
+      fH = res%ph(4,q)
+      gc = res%pg(:,q)
+      d = (fH + 1)/2
+      a1 = merge(2, 1, d == 1)
+      a2 = merge(2, 3, d == 3)
+      call node_box(blk(2), hc(1), hc(2), hc(3), rlo, rhi)
+      ! the face of the H cell on the side of fH (odd: lower index), its outward normal
+      nrm = 0.d0
+      if (mod(fH, 2) == 1) then
+        X = merge(rlo(d), rhi(d), sH(d) > 0.d0)
+        nrm(d) = -sH(d)
+      else
+        X = merge(rhi(d), rlo(d), sH(d) > 0.d0)
+        nrm(d) = sH(d)
+      endif
+      call node_box(blk(1), gc(1), gc(2), gc(3), clo, chi)
+      olo = max(rlo, clo)
+      ohi = min(rhi, chi)
+      ae = max(0.d0, ohi(a1) - olo(a1))*max(0.d0, ohi(a2) - olo(a2))
+      xe = 0.5d0*(olo + ohi)
+      xe(d) = X
+      dpv = max(dpv, norm(res%ps(:,q) - ae*nrm)/hH**2)
+      dpx = max(dpx, norm(res%px(:,q) - xe)/h)
+      pe(:,gc(1),gc(2),gc(3)) = pe(:,gc(1),gc(2),gc(3)) + ae*nrm
+      np(gc(1),gc(2),gc(3)) = np(gc(1),gc(2),gc(3)) + 1
+    enddo
+    dps = 0.d0
+    do k = 1, res%nG(3); do j = 1, res%nG(2); do i = 1, res%nG(1)
+      if (np(i,j,k) > 0) dps = max(dps, norm(res%psum(:,i,j,k) - pe(:,i,j,k))/hH**2)
+    enddo; enddo; enddo
+    write(*,'(A,7(A,ES9.2))') '  '//trim(tag)//': positions', ' cells ', dpos, ' h, open volumes ', dvo, &
+      ' V, faces ', dfv, ' h^2 ', dfx, ' h, pieces ', dpv, ' h^2 ', dpx, ' h, piece sums ', dps
+    call check(nbadc == 0, trim(tag)//': a cell retired that H does not hold, or held and not retired')
+    call check(dvo <= 2.3d-13, trim(tag)//': open volumes of the cut cells against the box minus H')
+    call check(dpos <= 1.2d-11, trim(tag)//': cell positions against the centroids of the box minus H')
+    call check(dfv <= 2.2d-13 .and. dfx <= 1.2d-11, trim(tag)//': open face vectors or centroids')
+    call check(dpv <= 4.d-13 .and. dpx <= 1.2d-11, trim(tag)//': piece vectors or centroids')
+    call check(dps <= 4.d-13, trim(tag)//': piece sums of the cells')
+  end subroutine box_positions
 
   ! ------------------------------------------------------------------------------------------- tied partners
 

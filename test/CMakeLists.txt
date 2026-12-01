@@ -1958,6 +1958,8 @@ set_tests_properties(cut-clip PROPERTIES
 # test/common/cut_geometry_partners.txt, the program's argument), and two pairs where the partner's position decides:
 # centroid against node mean, and the untouched centroid of two cut neighbours.
 # The box pair also with G, and with H, numbered from z = 2 down (left-handed): the same closed form.
+# On the three box pairs, every cell position, face and piece vector and centroid, piece sum and open volume against
+# the box pair's closed forms.
 add_executable(cut_geometry_check common/cut_geometry_check.f90 ${CMAKE_SOURCE_DIR}/src/common/grid.f90
     ${CMAKE_SOURCE_DIR}/src/common/geometry_intersection.f90 ${CMAKE_SOURCE_DIR}/src/common/cut_overlap.f90)
 target_link_libraries(cut_geometry_check PRIVATE ORION)
