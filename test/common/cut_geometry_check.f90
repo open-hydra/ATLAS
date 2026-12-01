@@ -1,10 +1,13 @@
 !> Checks of the cut overlap of two blocks (cut_overlap_mod): thirteen block pairs, each the owner H cutting the
 !> block G (rotated, coarser and finer, warped, sheared against walls, axisymmetric wedges, faces on grid planes),
-!> with the exact numbers of cut cells, retired cells, pieces and merged groups, the closure of every cut cell, the
-!> volume balance, the bounds of the open volumes, the merging rules and the donor weights; the donor rule of an
-!> owner on a target near an edge of its ghost layer; a box pair whose every number has a closed form; a box pair
-!> whose corner cells score two partners exactly alike; the trilinear inverse among large coordinates; the owner of
-!> an overlap thinner than half a cell of one block; a flat and an inverted cell refused.
+!> with the exact numbers of cut cells, retired cells, pieces and merged groups, the partners and the owner measure
+!> of the reference implementation, the closure of every cut cell, the volume balance, the bounds of the open
+!> volumes, the merging rules and the donor weights, one of them again 1e5 cells from the origin; the donor rule of
+!> an owner on a target near an edge of its ghost layer; a box pair, also left-handed, whose every number and
+!> position has a closed form; a box pair whose corner cells score two partners exactly alike; the trilinear inverse
+!> among large coordinates; the owner of an overlap thinner than half a cell of one block, and the owner by node
+!> means; a tapered block cut as right-handed; partners decided by their positions; a flat and an inverted cell, and
+!> cells too small for their coordinates, refused; an input for every stop of the cut an input can reach.
 program cut_geometry_check
   use grid_mod, only: block_type, mesh_cfg
   use intersection_mod, only: hexCentroid24, norm
@@ -347,7 +350,7 @@ contains
     enddo
     write(*,'(A,A14,4(A,I0),A,ES9.2,A,ES9.2,A,ES9.2,A,2ES10.2,A,ES9.2)') '  ', tag(1:len_trim(tag)-1), ' class1 ', &
       count(res%cls == 1), ' class2 ', count(res%cls == 2), ' pieces ', npieces, ' groups ', res%ngroup, &
-      '  closure ', res%closure, ' piecesum ', res%pdefect/hH**2, ' K2.3 ', abs(res%vcut - res%vdiv)/res%vdiv, &
+      '  closure ', res%closure, ' piecesum ', res%pdefect/hH**2, ' balance ', abs(res%vcut - res%vdiv)/res%vdiv, &
       ' o ', res%omin, res%omax - 1.d0, ' ru ', ru
     call check(count(res%cls == 1) == n1, trim(tag)//'number of cut cells')
     call check(count(res%cls == 2) == n2, trim(tag)//'number of retired cells')

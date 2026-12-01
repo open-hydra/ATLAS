@@ -308,7 +308,8 @@ contains
     enddo
   end subroutine bucket_range
 
-  ! Items whose box meets qlo..qhi, in increasing id
+  ! Items whose box meets qlo..qhi, in increasing id. The query marks the items it visits in h (tick, stamp): a hash
+  ! serves one query at a time, and a loop that queries one hash from several threads needs a copy per thread
   subroutine hash_query(h, qlo, qhi, ids, nid)
     type(box_hash_t), intent(inout) :: h
     real(8), intent(in) :: qlo(3), qhi(3)
@@ -861,7 +862,7 @@ contains
       call move_alloc(o2, o)
     end subroutine grow
 
-    ! a. b. The boundary triangles of H (every face, out of H); the cells of G whose box, padded by snap, meets one
+    ! The boundary triangles of H (every face, out of H); the cells of G whose box, padded by snap, meets one
     subroutine find_shell()
       real(8), allocatable :: blo(:,:), bhi(:,:)
       real(8) :: q(3,4), t(3,3,4)
@@ -893,7 +894,7 @@ contains
       enddo; enddo; enddo
     end subroutine find_shell
 
-    ! c. Cells of G off the shell: 6-connected components, each wholly inside H (class 2) or outside (class 0),
+    ! Cells of G off the shell: 6-connected components, each wholly inside H (class 2) or outside (class 0),
     ! decided at the node mean of its first cell in (k, j, i) order
     subroutine classify_components()
       integer, allocatable :: stack(:,:)
@@ -923,7 +924,7 @@ contains
       enddo; enddo; enddo
     end subroutine classify_components
 
-    ! d. Every face of a shell cell, once: its 4 fan triangles (along +d) clipped by the tetrahedra of the cells of H;
+    ! Every face of a shell cell, once: its 4 fan triangles (along +d) clipped by the tetrahedra of the cells of H;
     ! the covered area vector, area and first moment, and the cones of the covered parts from the node mean of each
     ! adjacent shell cell (outward of that cell). The covered parts of the block-boundary faces of G enter the
     ! divergence-theorem volume.
@@ -1009,7 +1010,7 @@ contains
       enddo
     end subroutine clip_faces
 
-    ! e. The fan triangles of every 105 facelet of H (out of H) clipped by the tetrahedra of the shell cells of G,
+    ! The fan triangles of every 105 facelet of H (out of H) clipped by the tetrahedra of the shell cells of G,
     ! with the triangle's unit normal as nu: one piece per (facelet, cell of G); the cones of the piece polygons
     ! from the node mean of their cell of G
     subroutine clip_pieces()
@@ -1139,7 +1140,7 @@ contains
       res%px(:,res%npc) = x
     end subroutine push_piece
 
-    ! f. Open volume and class of the shell cells; the written open volume and position
+    ! Open volume and class of the shell cells; the written open volume and position
     subroutine shell_classes()
       real(8) :: V, o
       character(len=300) :: t
@@ -1180,7 +1181,7 @@ contains
       enddo; enddo; enddo
     end subroutine shell_classes
 
-    ! g. The listed faces with their open vectors (along +d) and centroids; closure of every cut cell; a face between
+    ! The listed faces with their open vectors (along +d) and centroids; closure of every cut cell; a face between
     ! a shell cell and a cell off the shell must be covered or open whole
     subroutine open_faces()
       integer :: f, lo(3), hi(3), cl, ch, cnt, e, id
@@ -1272,8 +1273,8 @@ contains
       end select
     end function face_id
 
-    ! K2.3: volume removed from G by cells against the divergence-theorem volume of G n H (pieces, and the covered
-    ! parts of the block-boundary faces of G, whole for the boundary faces of retired cells off the shell)
+    ! Volume balance: volume removed from G by cells against the divergence-theorem volume of G n H (pieces, and the
+    ! covered parts of the block-boundary faces of G, whole for the boundary faces of retired cells off the shell)
     subroutine check_volume()
       real(8) :: q(3,4), t(3,3,4), v, m1(3)
       integer :: e, f, m, n, inner(3), nf, ghost(3), mm(6), nn(6)
@@ -1307,7 +1308,7 @@ contains
       endif
     end subroutine check_volume
 
-    ! h. Merging: every cut cell with open fraction below 0.5 - 1e-12, in (k, j, i) order, joins the face neighbour
+    ! Merging: every cut cell with open fraction below 0.5 - 1e-12, in (k, j, i) order, joins the face neighbour
     ! of G across an interior face that is untouched or cut with open fraction 0.5 - 1e-12 or more and not yet taken,
     ! the one farthest along its summed piece normal (scores within 1e-9 of the best: the first of i-, i+, j-, j+,
     ! k-, k+)
@@ -1414,7 +1415,7 @@ contains
       enddo
     end subroutine coverage_106
 
-    ! i. Donor weights: the retired cells and the 106 ghost cells of G from the cells of H; the 105 ghost cells of H
+    ! Donor weights: the retired cells and the 106 ghost cells of G from the cells of H; the 105 ghost cells of H
     ! from the cells of G that are not retired (a group at its holder)
     subroutine fills()
       integer :: f, m, n, l, inner(3), nf, ghost(3), mm(6), nn(6), ijk(3), cnt, nbad
@@ -1541,7 +1542,6 @@ contains
 
   end subroutine cut_pair
 
-  ! Order (k, j, i): true when a comes after b
   ! One step of a compensated (Neumaier) sum: s + c is the sum of the terms added so far, c the rounding errors of s.
   ! The volume balance adds thousands of cone volumes far larger than their sum; plain summation loses digits with
   ! their number
@@ -1558,6 +1558,7 @@ contains
     s = t
   end subroutine add_comp
 
+  ! Order (k, j, i): true when a comes after b
   pure logical function later(a, b)
     integer, intent(in) :: a(3), b(3)
     if (a(3) /= b(3)) then
