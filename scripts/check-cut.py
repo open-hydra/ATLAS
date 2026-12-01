@@ -16,6 +16,10 @@ Checks (every volume, face vector and position recomputed from the mesh nodes):
   * closure of every cut cell: | sum of its open face vectors (outward; a face not in FACES is whole) - sum of its
     pieces | <= 1e-11 h^2
   * the 24-tetrahedron centroid of every partner and retired cell equals its CELLS position to 1e-13 h
+  The round-off tolerances above (positions, closure, a partner's V, the bound V_open <= V) are those of a pair whose
+  coordinates are small against its cells; each is multiplied by the pair's ru, as BCB's own checks are: ru =
+  max(1, 64 eps max|X| / (1e-12 min h)) over the nodes and cells of its two blocks (BCB adds the ghost nodes), the
+  closure up to 5e-10 h^2. A cell of a block of two pairs takes the larger ru.
   * RETIRED: the donors are cells of the owner, interior or first ghost layer across one face, weights in [0, 1]
     summing to 1 (1e-12)
   * bc.txt: the 105 records are the facelets of PIECES' owner cells; their donors are cells of the cut block, interior,
@@ -120,6 +124,16 @@ class Block:
         self.n = zone[:3]
         self.nodes = zone[3]
         self.mesh_type = mesh_type
+        self._scales = None
+
+    def scales(self):
+        """(smallest cell size, largest |coordinate| of the nodes: the largest of |x|, |y|, |z|)"""
+        if self._scales is None:
+            hmin = min(self.size(i, j, k, self.x24(i, j, k)[0]) for k in range(1, self.n[2] + 1)
+                       for j in range(1, self.n[1] + 1) for i in range(1, self.n[0] + 1))
+            xmax = max(abs(c) for plane in self.nodes for row in plane for p in row for c in p)
+            self._scales = (hmin, xmax)
+        return self._scales
 
     def node(self, i, j, k):
         """node (i, j, k), 0-based node indices 0..N"""
@@ -303,6 +317,15 @@ def main(argv):
         pairs.add((H, G))
         owner_of.setdefault(G, set()).add(H)
 
+    # ru of every pair (BCB's factor of its round-off tolerances), and of every block: the largest of its pairs
+    ru = defaultdict(lambda: 1.0)
+    for H, G in pairs:
+        if H in blk and G in blk:
+            (hH, xH), (hG, xG) = blk[H].scales(), blk[G].scales()
+            r = max(1.0, 64.0 * 2.0 ** -52 * max(xH, xG) / (1e-12 * min(hH, hG)))
+            ru[H] = max(ru[H], r)
+            ru[G] = max(ru[G], r)
+
     # CELLS
     cells = {}
     groups = defaultdict(list)
@@ -327,10 +350,10 @@ def main(argv):
         if c == 0:
             if g == 0:
                 fail('CELLS: class 0 cell (%d, %d, %d) of block %d without a group' % (i, j, k, b))
-            if abs(V_open - V) > 1e-12 * V:
+            if abs(V_open - V) > 1e-12 * ru[b] * V:
                 fail('CELLS: partner (%d, %d, %d) of block %d: V %.16e, the mesh gives %.16e' % (i, j, k, b, V_open, V))
         elif c == 1:
-            if not (0 < V_open <= V * (1 + 1e-12)):
+            if not (0 < V_open <= V * (1 + 1e-12 * ru[b])):
                 fail('CELLS: cut cell (%d, %d, %d) of block %d: V_open %.16e outside (0, V = %.16e]'
                      % (i, j, k, b, V_open, V))
             if g == 0 and V_open / V < SMALL_READER:
@@ -344,7 +367,7 @@ def main(argv):
         if c in (0, 2):
             d = max(abs(x[a] - x24[a]) for a in range(3)) / h
             worst_x24 = max(worst_x24, d)
-            if d > 1e-13:
+            if d > 1e-13 * ru[b]:
                 fail('CELLS: cell (%d, %d, %d) of block %d: position %.3e h from its 24-tetrahedron centroid'
                      % (i, j, k, b, d))
     holder = {}
@@ -414,7 +437,7 @@ def main(argv):
         h = vol[key][1]
         cl = norm(sub(tot, psum[key])) / h ** 2
         worst_cl = max(worst_cl, cl)
-        if cl > 1e-11:
+        if cl > min(1e-11 * ru[b], 5e-10):
             fail('closure of cell (%d, %d, %d) of block %d: %.3e h^2' % (i, j, k, b, cl))
 
     def owner_donor_ok(Hb, d):
@@ -474,7 +497,8 @@ def main(argv):
     if missing:
         fail('%d facelets of PIECES have no 105 record' % len(missing))
     info = {'pairs': len(cut['PAIRS']), 'cells': len(cells), 'faces': len(faces), 'pieces': len(cut['PIECES']),
-            'retired': nret, 'groups': len(groups), '105': n105, '106': n106, 'closure': worst_cl, 'x24': worst_x24}
+            'retired': nret, 'groups': len(groups), '105': n105, '106': n106, 'closure': worst_cl, 'x24': worst_x24,
+            'ru': max(ru.values(), default=1.0)}
     return report(cutpath, fails, info)
 
 
@@ -483,7 +507,8 @@ def report(path, fails, info):
         print('%s: %d pairs, %d cells, %d faces, %d pieces, %d retired, %d groups; bc.txt: %d records 105, %d 106'
               % (path, info['pairs'], info['cells'], info['faces'], info['pieces'], info['retired'], info['groups'],
                  info['105'], info['106']))
-        print('  largest closure defect %.2e h^2, largest position defect %.2e h' % (info['closure'], info['x24']))
+        print('  largest closure defect %.2e h^2, largest position defect %.2e h, largest ru %.2e'
+              % (info['closure'], info['x24'], info['ru']))
     for f in fails[:20]:
         print('  [FAIL] ' + f)
     if len(fails) > 20:

@@ -1,4 +1,5 @@
-"""IG-cut-geometries: three curvilinear pairs through BCB, the cut file checked against the mesh.
+"""IG-cut-geometries: three curvilinear pairs and one far from the origin through BCB, the cut file checked against
+the mesh.
 
 A20_15f: G = block 1, the unit cube of 12^3 cells, faces extrapolation; H = block 2, a box of 8 x 6 x 6 cells of
 0.8/12 rotated by 20, 15 and 10 degrees about x, y and z around (0.5137, 0.4871, 0.5063), every face chimera-cut.
@@ -10,11 +11,13 @@ B: block 1 = [0, 0.6] x [0, 1]^2 (7 x 12 x 12 cells), its x-max face chimera-cut
 to 1 (7 x 10 x 10 cells), its x-min face chimera-cut; every other face of both a wall, the walls y, z = 0, 1 common to
 both blocks. Block 1 is finer (mean h 0.0841 against 0.0934) and owns the overlap: ratio 0.914309; the wall facelets
 of block 2's cut cells are in FACES with their open vectors.
+KAT far: the main deck of IG-cut-known-answer translated by 1e5 h_H along (1, 1, 1) (ru 1.4e3: the snap is
+64 eps max|X|): its counts, 82 cut and 18 retired cells, 382 pieces, 42 groups, ratio 0.75.
 For each: BCB ends normally with its [LOG] line, the counts are the ones above, and scripts/check-cut.py passes on the
 written files (closure 1e-11 h^2, 0 < V_open <= V, the merging rules, the 24-tetrahedron centroid of every partner
-and retired cell to 1e-13 h, the donors and weights of RETIRED and of the 105/106 records); line 2 of cut.txt gives
-the pair's ru and snap as its [LOG] line.
-The meshes are written by the maps of cut-geometry; the counts are cut-geometry's.
+and retired cell to 1e-13 h, those times ru; the donors and weights of RETIRED and of the 105/106 records); line 2 of
+cut.txt gives the pair's ru and snap as its [LOG] line.
+The meshes of the curvilinear pairs are written by the maps of cut-geometry; their counts are cut-geometry's.
 
 Usage: python3 -B check_cut_geometries.py <ATLAS.sh>
 """
@@ -104,7 +107,11 @@ def geometries():
     ext = {f: 'extrapolation' for f in range(1, 7)}
     cut = {f: 'chimera-cut' for f in range(1, 7)}
     wall = {f: 'adiabatic' for f in range(1, 7)}
+    s = 1.0e5 * 0.1875
+    far = [cd.box_nodes((s, s, s), (0.25,) * 3, (8, 8, 8)),
+           cd.box_nodes((s + 0.5625, s + 0.59375, s + 0.53125), (0.1875,) * 3, (5, 5, 5))]
     return [
+        ('KAT far', far, {1: ext, 2: cut}, {'H': 2, 'G': 1, 'ratio': 0.75, 'counts': (82, 18, 382, 42)}),
         ('A20_15f', a20, {1: ext, 2: cut}, {'H': 2, 'G': 1, 'ratio': 0.8, 'counts': (228, 57, 1084, 83)}),
         ('D', d, {1: {f: 'extrapolation' for f in range(1, 5)}, 2: {f: 'chimera-cut' for f in range(1, 5)}},
          {'H': 2, 'G': 1, 'ratio': 5.0 / 6.0, 'counts': (30, 50, 60, 0)}),
@@ -116,7 +123,7 @@ def geometries():
 def main(atlas):
     os.chdir(os.path.dirname(os.path.abspath(__file__)))
     for name, blocks, faces, exp in geometries():
-        d = '_run-' + name
+        d = '_run-' + name.replace(' ', '-')
         cd.write_deck(d, blocks, faces, sections={'adiabatic': cd.WALL})
         rc, log = cd.run_bcb(atlas, d)
         check(rc == 0, '%s: BCB exit %d (%s/bcb.log)' % (name, rc, d))

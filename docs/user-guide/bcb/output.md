@@ -440,11 +440,12 @@ RETIRED nr        then per retired cell '(5I8)':    block i j k nd
 - `PIECES`, in the order of the owner's `105` records, then `(G block, k, j, i)`: one line per (owner facelet, cut
   cell): the owner's cell behind the facelet and its face number, the cut cell, the area vector of the piece (out of
   the owner, into the cut cell's open part) and its centroid. For every cut cell the open face vectors (outward)
-  minus its pieces close to `1e-11 h^2`.
+  minus its pieces close to `1e-11 h^2` (`min(ru 1e-11, 5e-10) h^2` for a pair whose `ru` is above 1).
 - `RETIRED`, by `(block, k, j, i)`: the donors of each retired cell in the owner, trilinear weights in `[0, 1]`
   summing to 1.
 
-`scripts/check-cut.py <mesh.tec> <bc.txt> <cut.txt>` re-checks a phase's files against the mesh.
+`scripts/check-cut.py <mesh.tec> <bc.txt> <cut.txt>` re-checks a phase's files against the mesh, its round-off
+tolerances multiplied by each pair's `ru` as BCB's are.
 
 ---
 
