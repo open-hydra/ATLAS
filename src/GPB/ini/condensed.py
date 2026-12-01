@@ -229,7 +229,7 @@ def CP_is_list(ini_file, section, key):
 
 
 def CP_solver_phase(ini_file, section):
-  """The name of the phase a solver takes, the key phase of its section ([ICE-Parameters], [IGLOO-General]) of this
+  """The name of the phase a solver takes, the key phase of its section ([ICE-Parameters], [IGLOO-Parameters]) of this
   file; None when it is not given."""
   text = get(ini_file, section, 'phase', str) if check_section(ini_file, section) else None
   return (text.split(';')[0].strip() or None) if text is not None else None

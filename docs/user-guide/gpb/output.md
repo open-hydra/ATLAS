@@ -120,7 +120,7 @@ condensed-dispersed
 ```
 
 - the type word is `condensed-dispersed`, `liquid-dispersed` or `solid-dispersed` for a dispersed phase (it is the `type` you wrote), or `solid-bulk` for a solid phase (`type = solid` and `type = solid-bulk` both write `solid-bulk`)
-- it does not say which solver takes a dispersed phase: each solver names its phase in its own section (`[ICE-Parameters] phase`, `[IGLOO-General] phase`)
+- it does not say which solver takes a dispersed phase: each solver names its phase in its own section (`[ICE-Parameters] phase`, `[IGLOO-Parameters] phase`)
 - then one line per material: the material name, the number of groups, and, for a dispersed phase, the [constants of the material](./condensed-solid.md#constants-of-the-materials) as `key=value` tokens separated by blanks: always the same list, 0 for one that is not given, then those only IGLOO reads, where they are given
 
 ```text

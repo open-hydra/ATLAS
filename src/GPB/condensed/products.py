@@ -6,7 +6,7 @@ One record per process GPB can resolve for a material; the coupler keeps the rec
   combustion   the reaction of particle-mechanism that consumes it and gives gas species, and at most one generated
                mass: a material, with a population, of the phase that ICE solves, born in that ICE family (the
                record ends with it). [ICE-Parameters] phase names that phase; when it is not given, it is the one
-               dispersed phase, other than that of [IGLOO-General] phase, where the material has a population
+               dispersed phase, other than that of [IGLOO-Parameters] phase, where the material has a population
   carry        the reaction that consumes it and gives one condensed product, the material that carried= names on
                its line (the material the drop carries): the gas species it draws and frees, per kg of the
                material; its mass of product per kg of material is the yield= GPB adds to that line
@@ -245,7 +245,7 @@ def write_products_maps(ini, phase_definitions):
     gas_W = {r[0]: float(r[1]) for r in grows}
     # the generated masses: the materials with a population of the phase of ICE, or of those that may be it. One that
     # several of these hold stops GPB only when a reaction makes it.
-    ice, igloo = CP_solver_phase(ini, 'ICE-Parameters'), CP_solver_phase(ini, 'IGLOO-General')
+    ice, igloo = CP_solver_phase(ini, 'ICE-Parameters'), CP_solver_phase(ini, 'IGLOO-Parameters')
     gens, fusion, homes = {}, {}, {}
     if any(CP_read_particle_mechanism(ini, p.section) for p in dispersed):
         for p in dispersed:

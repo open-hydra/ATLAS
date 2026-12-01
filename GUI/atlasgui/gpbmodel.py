@@ -583,7 +583,7 @@ class GPBDocument:
                 issues.append(("warning", i, (
                     f"{tag}: modeling is not used: each solver names its phase "
                     f"in its own section ([ICE-Parameters] phase, "
-                    f"[IGLOO-General] phase). Remove it under All keys")))
+                    f"[IGLOO-Parameters] phase). Remove it under All keys")))
 
             for key, value in phase.params.items():
                 allowed = allowed_values(key)

@@ -92,7 +92,7 @@ def load_phase_definitions(ini_file):
 
     if get(ini_file, section, 'modeling', str) is not None:
       print(f" [WARNING] [{section}] modeling is ignored: each solver names its phase in its own section "
-            "([ICE-Parameters] phase, [IGLOO-General] phase). Remove the key")
+            "([ICE-Parameters] phase, [IGLOO-Parameters] phase). Remove the key")
 
     phase_definitions.append(PhaseDefinition(section=section, phase_type=phase_type))
 

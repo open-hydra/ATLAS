@@ -318,7 +318,7 @@ GPB finds the phase of ICE as ICE does, in the same `input.ini`:
 | `input.ini` has | The generated mass is born in |
 |---|---|
 | `[ICE-Parameters] phase` | that phase |
-| only `[IGLOO-General] phase` | another dispersed phase that holds the material |
+| only `[IGLOO-Parameters] phase` | another dispersed phase that holds the material |
 | neither | the dispersed phase that holds the material; ICE must solve it |
 
 When more than one phase is left, GPB stops and asks for `[ICE-Parameters] phase`. It does so only if a reaction makes

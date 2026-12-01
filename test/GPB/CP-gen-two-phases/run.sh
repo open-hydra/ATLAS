@@ -27,8 +27,8 @@ born partE '[ICE-Parameters]\nphase = partE'
 born partF '[ICE-Parameters]\nphase = partF ; the phase of ICE'
 # 2. without it, the phase of IGLOO is not the one; two are left here, one there
 refuses '' 'AL2O3(L) has a population in several phases (partE- partF-)'
-refuses '[IGLOO-General]\nphase = partL' 'name it with phase in [ICE-Parameters]'
-born partE '[IGLOO-General]\nphase = partF'
+refuses '[IGLOO-Parameters]\nphase = partL' 'name it with phase in [ICE-Parameters]'
+born partE '[IGLOO-Parameters]\nphase = partF'
 said 'one phase left' 'born in the phase partE, which ICE must solve'
 # 3. the phase of ICE does not hold it
 refuses '[ICE-Parameters]\nphase = partL' 'a material with a population of the phase of ICE ([ICE-Parameters] phase = partL)'
