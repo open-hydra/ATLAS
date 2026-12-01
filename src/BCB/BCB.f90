@@ -16,6 +16,7 @@ program BCB
   use io_ini_mod
   use bc_builder_mod
   use bc_chimera_mod
+  use bc_cut_mod
   use bc_connection_mod
   use finer, only: file_ini
   implicit none
@@ -85,6 +86,7 @@ program BCB
 
     ! BC computation
     call build_BC(phase,sourceini,blk)
+    call check_overset_kinds(blk, MG_levels)
     call check_manifold_groups(blk)
 
     ! Multiblock operations. Faces declared 'connection' are always resolved by
@@ -92,7 +94,10 @@ program BCB
     call find_periodic(blk)
     if (size(blk)>1) then
       call find_connect(blk,force_connect,chimeraon)
-      if (chimeraon) call chimera_wrapper(blk,force_chimera,m)
+      if (chimeraon) then
+        call chimera_wrapper(blk,force_chimera,m)
+        call cut_overlap_wrapper(blk,phase,m,MG_levels)
+      endif
     endif
     call check_face_coverage(blk, chimeraon)
 
@@ -106,6 +111,7 @@ program BCB
       case('SP')
         call write_sp_bc(phase(b)%name,blk,m)
       end select
+      call write_cut(phase(b)%name,blk,m)
     enddo
 
   enddo

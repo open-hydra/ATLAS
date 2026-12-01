@@ -261,11 +261,13 @@ contains
   !>   claimed);
   !> - a cell of a face declared 'chimera' with BC-chimera = false keeps 100, the placeholder of a
   !>   connection or chimera face before its search, which no solver reads (the cells that coincide with
-  !>   a cell of another block are made connections, 101/103).
+  !>   a cell of another block are made connections, 101/103);
+  !> - a cell of a face declared 'chimera-cut' keeps 100 when the cut driver did not run: BC-chimera = false,
+  !>   or a mesh of one block.
   subroutine check_face_coverage(blocks, chimeraon)
     use grid_mod,     only: mesh_cfg
     use bc_block_mod
-    use bc_names_mod, only: MARKER_Chim
+    use bc_names_mod, only: MARKER_Chim, MARKER_ChimCut
     implicit none
     type(BC_block), intent(in) :: blocks(:)
     logical,        intent(in) :: chimeraon
@@ -314,6 +316,26 @@ contains
             write(*,'(A)') '        set BC-chimera = true in [ATLAS-Parameters], or give the face another type'
             failed = .true.
           endif
+        endif
+        nbad = 0
+        do n = 1, face%Nn
+          do m = 1, face%Nm
+            if (trim(face%center(m,n)%bc%definition) == trim(MARKER_ChimCut) .and. &
+                face%center(m,n)%bc%gp_id == 100) nbad = nbad + 1
+          enddo
+        enddo
+        if (nbad > 0) then
+          if (.not. chimeraon) then
+            write(*,'(*(g0))') '[ERROR] block ', blocks(b)%id, ' face ', f, &
+              ' ([', trim(face%bc%name), ']) is declared chimera-cut, but BC-chimera = false: ', nbad, &
+              ' of its cells would be written 100, a code no solver reads'
+            write(*,'(A)') '        set BC-chimera = true in [ATLAS-Parameters], or give the face another type'
+          else
+            write(*,'(*(g0))') '[ERROR] block ', blocks(b)%id, ' face ', f, &
+              ' ([', trim(face%bc%name), ']) is declared chimera-cut, but the mesh has no other block: ', nbad, &
+              ' of its cells would be written 100, a code no solver reads'
+          endif
+          failed = .true.
         endif
         endassociate
       enddo

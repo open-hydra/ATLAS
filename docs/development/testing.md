@@ -11,7 +11,7 @@ If outputs match, the test objective is considered met.
 
 ## Registered Tests
 
-Every test registered in `test/CMakeLists.txt` (205; `IG-ic-write-failure` only in a build with TecIO), by
+Every test registered in `test/CMakeLists.txt` (272; `IG-ic-write-failure` only in a build with TecIO), by
 tool. The tests labelled `tutorial` hold the [Tutorials](../tutorials/index.md): `ctest -L tutorial` runs them.
 
 | Test name | Tool | Case folder | Main goal |
@@ -128,6 +128,9 @@ tool. The tests labelled `tutorial` hold the [Tutorials](../tutorials/index.md):
 | `IG+SP-chimera-corner` | BCB | `BCB/IG+SP-chimera-corner` | A 104 interface along an L-shaped wall: the ghost cells that touch the corner block with zero volume stay 104. |
 | `IG-chimera-warped` | BCB | `BCB/IG-chimera-warped` | Chimera on warped cells: every fully covered receiver closes (no `division failed` in `chimera.log`) and the thin donors are kept. |
 | `IG-chimera-scale` | BCB | `BCB/IG-chimera-scale` | The same chimera and connection set-up (donor fractions 0.3 and 0.7) as a plane 2-D, a 3-D, a 3-D of 1 m thickness and a 1-degree wedge mesh at cells of 1 m down to 0.1 um: every size gives the records, donors, fractions, `chimera.log` verdicts and messages of 1 m; ghost cells without volume take no donor at any size. |
+| `IG-cut-known-answer` | BCB | `BCB/IG-cut-known-answer` | Two boxes joined by `chimera-cut` (the finer cuts the other; a face of the owner on a node plane of the cut block; walls common to both): every line of `cut.txt` and every `105`/`106` record against the closed form of box intersections and trilinear weights, the orders of the file, `scripts/check-cut.py` (and its failure on one open face vector scaled by 1.001), the same files at 4 threads as at 1, and the same cut file in the files of a gas and a condensed-dispersed phase. |
+| `IG-cut-geometries` | BCB | `BCB/IG-cut-geometries` | A rotated box, a wedge and a sheared block cut through BCB: the counts of cut and retired cells, pieces and groups, the ratio of cell sizes, the finer block as owner, and `scripts/check-cut.py` on the written files. |
+| `IG-cut-refusals` | BCB | `BCB/IG-cut-refusals` | Every overlap BCB refuses to cut stops it with its message and writes no `bc.txt` or `cut.txt`; a `chimera` face toward another phase beside the cut, and two chained pairs three cells apart, are cut to the end. |
 | `DP-population-list` | BCB | `BCB/DP-population-list` | A per-population key takes one value per (material, population) pair, in the order of the phase file. |
 | `DP-population-count` | BCB | `BCB/DP-population-count` | A per-population key with a count other than 1 or one per pair stops BCB. |
 | `DP-population-forms` | BCB | `BCB/DP-population-forms` | The value forms of a per-population key (`450, 460, 470`, `0.01/ 0.02, 0.03`, `3*345.0`) give the BC file of DP-population-list. |

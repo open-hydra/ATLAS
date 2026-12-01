@@ -1422,7 +1422,8 @@ contains
       allowed = trim(MARKER_NULL)//'<br>'//trim(MARKER_AXIS)//'<br>'//trim(MARKER_EXTRA)//'<br>'// &
                 trim(MARKER_CONN)//'<br>'//trim(MARKER_Chim)//'<br>'//trim(MARKER_SYM)//'<br>'// &
                 trim(MARKER_PER)//'<br>'//trim(MARKER_WALL)//'<br>'//trim(MARKER_INLET)//'<br>'// &
-                trim(MARKER_OUTLET)//'<br>'//trim(MARKER_MANIFOLD)//'<br>'//trim(MARKER_GSI)
+                trim(MARKER_OUTLET)//'<br>'//trim(MARKER_MANIFOLD)//'<br>'//trim(MARKER_GSI)//'<br>'// &
+                trim(MARKER_ChimCut)
     end function boundary_type_list
 
   end subroutine write_bcb_registry_markdown

@@ -10,7 +10,7 @@ Units: every value is SI (Pa, K, J/kg, kg m^-2 s^-1 for `g`, m/s, rad), with two
 | BCB-file | input.ini |  |  no | INI file containing BCB block and boundary definitions. |
 | MG-levels | 1 | >=1 |  no | Number of multigrid levels for which BC files are written. |
 | BC-force-connect | T |  |  no | Force standard connection matching when chimera is off. |
-| BC-chimera | F |  |  no | Enable the overset search on the faces declared chimera. Faces declared connection keep the standard matching. |
+| BC-chimera | F |  |  no | Enable the overset search on the faces declared chimera or chimera-cut. Faces declared connection keep the standard matching. |
 | BC-force-chimera | F |  |  no | Extend the overset search to every unresolved face, whatever its declared type. Facelets without donors keep their own BC. |
 | strict-keys | T |  |  no | F turns the error on a key the tool does not read (or not honoured by the resolved BC type, or y of an undeclared species) into a WARNING; wrong values are always errors (keys with the prefix ignore- are never read). |
 
@@ -30,7 +30,7 @@ Units: every value is SI (Pa, K, J/kg, kg m^-2 s^-1 for `g`, m/s, rad), with two
 
 | Parameter | Default | Allowed | Required | Description |
 |-----------|---------|---------|----------|-------------|
-| type | null | null<br>axisymmetric<br>extrapolation<br>connection<br>chimera<br>symmetry<br>periodic<br>wall<br>inlet<br>outlet<br>manifold<br>gsi |  no | Boundary-condition type for the named section. |
+| type | null | null<br>axisymmetric<br>extrapolation<br>connection<br>chimera<br>symmetry<br>periodic<br>wall<br>inlet<br>outlet<br>manifold<br>gsi<br>chimera-cut |  no | Boundary-condition type for the named section. |
 | <phase>-type |  |  |  no | Dispersed phase on a face of type axisymmetric: outlet lets that phase leave through the axis (BC 400 in its file), symmetry mirrors it at the axis (BC 300); the other phases keep 200. Read nowhere else. |
 | direction |  |  |  no | Patch directions using x,y,z,r,t,i,j,k. |
 | patch<n> |  |  |  no | Named sub-patch section used by multipatch boundaries. |

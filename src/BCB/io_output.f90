@@ -100,7 +100,7 @@ module io_write_bc_mod
                 write(unitfile,'(ES24.16)',advance='no') this % ci_ks
               write(unitfile,'(A)') ''
 
-            case(102, 104)
+            case(102, 104, 105, 106)
               ! Multi-solver chimera interface: the same trailing wall roughness as a 103,
               ! at the end of the donor-count line (3-D records only)
               if (this % gp_id==104 .and. mesh_cfg%meshType>0) then
@@ -257,7 +257,7 @@ module io_write_bc_mod
               enddo
               write(unitfile,'(A)') ''
 
-            case(102, 104)
+            case(102, 104, 105, 106)
               call write_chimera(blk(b)%face(f), f, Ai, Aj, Ak)
 
             end select
@@ -398,7 +398,7 @@ module io_write_bc_mod
                   enddo
                   write(unitfile,'(A)') ''
               
-                case(102)
+                case(102, 105, 106)
                   call write_chimera(blk(b)%face(f), f, Ai, Aj, Ak)
 
                 end select

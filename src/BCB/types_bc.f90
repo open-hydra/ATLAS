@@ -216,6 +216,11 @@ contains
         call build_connection(self, sourceini, section, phase)
       return
 
+    case(trim(MARKER_ChimCut))
+      ! a cut-overlap face: 100 until the cut driver makes it 105 (owner) or 106 (cut block)
+      self % gp_id = 100
+      return
+
     case(trim(MARKER_AXIS))
       self % gp_id = 200
       ! [<face>] <phase>-type = outlet | symmetry : that dispersed phase gets 400 | 300 on the axis

@@ -974,6 +974,56 @@ set_tests_properties(IG-chimera-scale PROPERTIES
     ENVIRONMENT "${_TEST_ENV}"
 )
 
+# ---- BCB : IG-cut-known-answer (two boxes joined by chimera-cut against the closed form of every number) -----------
+# check_cut_kat.py writes the decks: G = [0, 2]^3 of 8^3 cells cut by H, 5^3 cells of 0.1875 with every face
+# chimera-cut and its x-max face on a node plane of G; and G = [0, 1.5] x [0, 1]^2 with its x-max face cut, H =
+# [0.9, 1.9] x [0, 1]^2 with its x-min face cut, walls on the common boundary. Every line of cut.txt and every 105/106
+# record against box intersections and trilinear weights computed by the script (integers exactly, reals at the
+# measured agreement x 100), the orders of the file, scripts/check-cut.py on both (and failing on a copy with one
+# open face vector scaled by 1.001), the same bc.txt and cut.txt at 4 threads as at 1, and the same cut file for a
+# gas and a condensed-dispersed phase on both blocks.
+add_test(
+    NAME    IG-cut-known-answer
+    COMMAND python3 -B check_cut_kat.py ${CMAKE_SOURCE_DIR}/ATLAS.sh
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/BCB/IG-cut-known-answer"
+)
+set_tests_properties(IG-cut-known-answer PROPERTIES
+    LABELS      "BCB;regression"
+    TIMEOUT     300
+    ENVIRONMENT "${_TEST_ENV}"
+)
+
+# ---- BCB : IG-cut-geometries (a rotated box, a wedge and a sheared block cut through BCB) -------------------------
+# check_cut_geometries.py writes three pairs with the maps of cut-geometry: the counts of cut and retired cells,
+# pieces and groups are cut-geometry's, the PAIRS ratio its closed form (1e-6), the finer block owns, and
+# scripts/check-cut.py passes on the written files (closure, open volumes, merging, 24-tetrahedron centroids, donors).
+add_test(
+    NAME    IG-cut-geometries
+    COMMAND python3 -B check_cut_geometries.py ${CMAKE_SOURCE_DIR}/ATLAS.sh
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/BCB/IG-cut-geometries"
+)
+set_tests_properties(IG-cut-geometries PROPERTIES
+    LABELS      "BCB;regression"
+    TIMEOUT     300
+    ENVIRONMENT "${_TEST_ENV}"
+)
+
+# ---- BCB : IG-cut-refusals (the overlaps BCB refuses to cut, and two it cuts) ------------------------------------
+# check_cut_refusals.py writes one deck per refusal (grid levels, BC-chimera off, one block, chimera beside the cut,
+# phases, a coarse block inside a fine one, a narrow overlap, three blocks, faces inside the overlap, a facelet in no
+# block, a face partly outside the owner, chained pairs sharing cells): exit status 1, the message, no bc.txt or
+# cut.txt; and two decks cut to the end (a chimera face toward another phase, chained pairs three cells apart).
+add_test(
+    NAME    IG-cut-refusals
+    COMMAND python3 -B check_cut_refusals.py ${CMAKE_SOURCE_DIR}/ATLAS.sh
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/BCB/IG-cut-refusals"
+)
+set_tests_properties(IG-cut-refusals PROPERTIES
+    LABELS      "BCB;regression"
+    TIMEOUT     300
+    ENVIRONMENT "${_TEST_ENV}"
+)
+
 # ---- BCB : IG-force-chimera (partial interface, BC-force-chimera) ------------
 # A small fine block overlaps only a strip of a large coarse block. The large
 # block's face and the small block's lateral faces are declared symmetry; with
