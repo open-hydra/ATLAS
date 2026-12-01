@@ -627,6 +627,7 @@ contains
     integer :: nG(3), nH(3), lbG(3), ubG(3), lbH(3), ubH(3)
     real(8) :: sgG, sgH, xo(3)
     real(8), allocatable :: x24G(:,:,:,:), x24H(:,:,:,:), xnG(:,:,:,:)
+    real(8) :: cdiv, ccut                 ! rounding errors carried by the compensated sums res%vdiv, res%vcut
     real(8), allocatable :: vcov(:,:,:), mcov(:,:,:,:)
     logical, allocatable :: hasp(:,:,:)
     type(box_hash_t) :: hTri, hHi, hHa, hGi, hGa
@@ -645,6 +646,8 @@ contains
     res%iH = iH
     res%iG = iG
     res%snap = snap
+    cdiv = 0.d0
+    ccut = 0.d0
     nG = blk(iG)%dim
     nH = blk(iH)%dim
     res%nG = nG
@@ -937,7 +940,7 @@ contains
                     endif
                     if (idx(d) == 0 .or. idx(d) == nG(d)) then
                       call polygonCone(poly, np, xo - oH(:,sl), v, m1)
-                      res%vdiv = res%vdiv + merge(-1.d0, 1.d0, idx(d) == 0)*sgn*v
+                      call add_comp(res%vdiv, cdiv, merge(-1.d0, 1.d0, idx(d) == 0)*sgn*v)
                     endif
                   enddo
                 enddo
@@ -1014,7 +1017,7 @@ contains
                 vcov(gc(1),gc(2),gc(3)) = vcov(gc(1),gc(2),gc(3)) + sgn*v
                 mcov(:,gc(1),gc(2),gc(3)) = mcov(:,gc(1),gc(2),gc(3)) + sgn*m1
                 call polygonCone(poly, np, xo - oG(:,sl), v, m1)
-                res%vdiv = res%vdiv + sgn*v
+                call add_comp(res%vdiv, cdiv, sgn*v)
               enddo
             enddo
           enddo
@@ -1215,7 +1218,7 @@ contains
       character(len=300) :: tx
       res%vcut = 0.d0
       do k = 1, nG(3); do j = 1, nG(2); do i = 1, nG(1)
-        if (res%cls(i,j,k) >= 1) res%vcut = res%vcut + (blk(iG)%vol(i,j,k) - res%vopen(i,j,k))
+        if (res%cls(i,j,k) >= 1) call add_comp(res%vcut, ccut, blk(iG)%vol(i,j,k) - res%vopen(i,j,k))
       enddo; enddo; enddo
       mm = [nG(2), nG(2), nG(1), nG(1), nG(1), nG(1)]
       nn = [nG(3), nG(3), nG(3), nG(3), nG(2), nG(2)]
@@ -1229,10 +1232,12 @@ contains
           call fan(q, t)
           do e = 1, 4
             call polygonCone(t(:,:,e), 3, xo, v, m1)
-            res%vdiv = res%vdiv + v
+            call add_comp(res%vdiv, cdiv, v)
           enddo
         enddo; enddo
       enddo
+      res%vcut = res%vcut + ccut
+      res%vdiv = res%vdiv + cdiv
       if (abs(res%vcut - res%vdiv) > 1.d-10*abs(res%vdiv)) then
         write(tx,'(A,I0,A,I0,A,ES14.7,A,I0,A,ES14.7,A)') '[ERROR] chimera-cut: blocks ', iH, ' and ', iG, &
           ': the cut cells remove ', res%vcut, ' m3 of block ', iG, ', the overlap encloses ', res%vdiv, ' m3'
@@ -1475,6 +1480,22 @@ contains
   end subroutine cut_pair
 
   ! Order (k, j, i): true when a comes after b
+  ! One step of a compensated (Neumaier) sum: s + c is the sum of the terms added so far, c the rounding errors of s.
+  ! The volume balance adds thousands of cone volumes far larger than their sum; plain summation loses digits with
+  ! their number
+  pure subroutine add_comp(s, c, x)
+    real(8), intent(inout) :: s, c
+    real(8), intent(in) :: x
+    real(8) :: t
+    t = s + x
+    if (abs(s) >= abs(x)) then
+      c = c + ((s - t) + x)
+    else
+      c = c + ((x - t) + s)
+    endif
+    s = t
+  end subroutine add_comp
+
   pure logical function later(a, b)
     integer, intent(in) :: a(3), b(3)
     if (a(3) /= b(3)) then
