@@ -185,7 +185,8 @@ wall, inlet, outlet, symmetry or axis): there the cut block's facelets of cut ce
 A physical face of one block strictly inside the other (a body inside the overlap), or a connection or periodic face
 of one block inside the other (an owner made of connected blocks), stops BCB.
 
-BCB stops, naming the block, face or cell, when:
+BCB stops, naming the block, face or cell, when (a block by its number in the deck, `n` of `[BCB-Block<n>]`; the
+files of a phase number the blocks of that phase in their deck order):
 
 - `MG-levels` is above 1 (a cut-overlap mesh has one grid level), or the mesh is 1-D;
 - a `chimera-cut` face is declared with `BC-chimera = false`, or on a mesh of one block;
