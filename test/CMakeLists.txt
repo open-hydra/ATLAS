@@ -1949,6 +1949,9 @@ set_tests_properties(cut-clip PROPERTIES
 # thinner than half a cell of one block.
 # A flat and an inverted cell of the cut block are refused (signed volume not above 1e-12 of the node-box diagonal
 # cubed), naming the first such cell.
+# The owner measure of G and of H on the thirteen pairs against the reference implementation (1e-6; 1e-4 for G on
+# C0.03, whose reference decides membership on trilinear cells), and a tapered one-cell block measured by its node
+# mean, not its centroid.
 add_executable(cut_geometry_check common/cut_geometry_check.f90 ${CMAKE_SOURCE_DIR}/src/common/grid.f90
     ${CMAKE_SOURCE_DIR}/src/common/geometry_intersection.f90 ${CMAKE_SOURCE_DIR}/src/common/cut_overlap.f90)
 target_link_libraries(cut_geometry_check PRIVATE ORION)

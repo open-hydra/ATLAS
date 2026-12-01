@@ -26,30 +26,35 @@ program cut_geometry_check
   end type map_t
 
   integer :: nfail = 0
+  ! the node plane i = taper_i of the next block built shrunk in y and z about (0.5, 0.5) by taper_f (none when < 0)
+  integer :: taper_i = -1
+  real(8) :: taper_f = 1.d0
   ! a node plane i = warp_i of the next block built moved to x = warp_x (none when warp_i < 0)
   integer :: warp_i = -1
   real(8) :: warp_x = 0.d0
 
   ! cut cells, retired cells, pieces, merged groups; on Aeq0.5, A0e0.5 and A0e1e-6 a layer of cut cells has the open
-  ! fraction 0.5 in exact arithmetic, not small under the band
-  call geometry('A20_15f', 228, 57, 1084, 83)
-  call geometry('A20_15c', 238, 59, 746, 98)
-  call geometry('B', 186, 160, 471, 93)
-  call geometry('C0.03', 238, 61, 1112, 85)
-  call geometry('D', 30, 50, 60, 0)
-  call geometry('Dw', 30, 40, 60, 10)
-  call geometry('Ds', 30, 36, 66, 14)
-  call geometry('Dws', 30, 36, 66, 14)
-  call geometry('E', 248, 69, 1187, 109)
-  call geometry('Aeq0', 192, 96, 440, 48)
-  call geometry('Aeq0.5', 172, 80, 680, 45)
-  call geometry('A0e0.5', 130, 45, 480, 80)
-  call geometry('A0e1e-6', 130, 45, 480, 105)
+  ! fraction 0.5 in exact arithmetic, not small under the band; then the owner measure of G and of H (the mean cell
+  ! size over the cells whose node mean lies inside the other block) of the reference implementation
+  call geometry('A20_15f', 228, 57, 1084, 83, 8.333333d-2, 6.666667d-2)
+  call geometry('A20_15c', 238, 59, 746, 98, 8.333333d-2, 1.041667d-1)
+  call geometry('B', 186, 160, 471, 93, 8.411954d-2, 9.338984d-2)
+  call geometry('C0.03', 238, 61, 1112, 85, 8.272032d-2, 6.666518d-2)
+  call geometry('D', 30, 50, 60, 0, 4.997620d-2, 4.164683d-2)
+  call geometry('Dw', 30, 40, 60, 10, 4.997620d-2, 4.164683d-2)
+  call geometry('Ds', 30, 36, 66, 14, 4.997620d-2, 4.164683d-2)
+  call geometry('Dws', 30, 36, 66, 14, 4.997620d-2, 4.164683d-2)
+  call geometry('E', 248, 69, 1187, 109, 8.333333d-2, 6.666667d-2)
+  call geometry('Aeq0', 192, 96, 440, 48, 8.333333d-2, 8.333333d-2)
+  call geometry('Aeq0.5', 172, 80, 680, 45, 8.333333d-2, 8.333333d-2)
+  call geometry('A0e0.5', 130, 45, 480, 80, 8.333333d-2, 1.000000d-1)
+  call geometry('A0e1e-6', 130, 45, 480, 105, 8.333333d-2, 1.027040d-1)
   call owner_rule_near_an_edge()
   call box_pair()
   call tied_partners()
   call inverse_at_large_coordinates()
   call owner_of_a_thin_overlap()
+  call owner_by_node_mean()
   call flat_and_inverted_cells()
 
   if (nfail > 0) then
@@ -130,6 +135,7 @@ contains
     enddo; enddo; enddo
     do k = 0, n(3); do j = 0, n(2); do i = 0, n(1)
       b%node(i,j,k)%c(1:3) = map_point(mp, dble(i)/dble(n(1)), dble(j)/dble(n(2)), dble(k)/dble(n(3)))
+      if (i == taper_i) b%node(i,j,k)%c(2:3) = 0.5d0 + taper_f*(b%node(i,j,k)%c(2:3) - 0.5d0)
       if (i == warp_i) b%node(i,j,k)%c(1) = warp_x
     enddo; enddo; enddo
     call b%build_geometry()
@@ -272,13 +278,14 @@ contains
 
   ! ------------------------------------------------------------------------------------------------ the geometries
 
-  subroutine geometry(name, n1, n2, npc, ngr)
+  subroutine geometry(name, n1, n2, npc, ngr, hbG, hbH)
     character(len=*), intent(in) :: name
     integer, intent(in) :: n1, n2, npc, ngr
+    real(8), intent(in) :: hbG, hbH
     type(block_type) :: blk(2)
     type(cut_face_mask_t) :: m105(6), m106(6)
     type(cut_result_t) :: res
-    real(8) :: snap, hG, hH, hc
+    real(8) :: snap, hG, hH, hc, mG, mH
     integer :: npieces, p, g, i, j, k, nbad
     integer :: s(3), q(3)
     character(len=200) :: tag
@@ -338,6 +345,14 @@ contains
     call donors(res%f105, res%n105, blk(1), '105', .false., hc, tag)
     ! non-vacuity
     call check(res%npc > 0 .and. count(res%cls == 1) > 0, trim(tag)//'no piece or no cut cell')
+    ! owner measure, to the seven digits of the reference values
+    ! (C0.03: the reference decides membership on trilinear cells, locate_point on the 24-tetrahedron cells, and two
+    ! node means of G near H's warped boundary fall apart, 151 members against 153: G's measure is compared at the
+    ! bound two members out of 151 give when the sizes lie within 0.8 % of their mean, 1e-4)
+    call owner_measure(blk, 1, 2, snap, mG, mH)
+    write(*,'(A,A10,A,2ES15.7,A,2ES15.7)') '  ', name, ' owner measure of G, H', mG, mH, '; reference', hbG, hbH
+    call check(abs(mG - hbG) <= merge(1.d-4, 1.d-6, name == 'C0.03')*hbG .and. abs(mH - hbH) <= 1.d-6*hbH, &
+      trim(tag)//'owner measure of G or H')
   end subroutine geometry
 
   function lower(a, b) result(c)
@@ -648,5 +663,28 @@ contains
         index(res%msg, 'a flat or inverted cell cannot be cut') > 0, trim(what(leg))//' cell: not refused')
     enddo
   end subroutine flat_and_inverted_cells
+
+  ! ------------------------------------------------------------------------------------- owner by the node mean
+
+  ! A = one cell, [0, 1]^3 with its face x = 1 shrunk to [0.45, 0.55]^2: node mean x = 0.5, 24-tetrahedron centroid
+  ! x = 0.277; B = [0.4, 1.4] x [-1, 2]^2 (4^3 cells) holds the node mean and not the centroid: A is measured, by its
+  ! one cell
+  subroutine owner_by_node_mean()
+    type(block_type) :: blk(2)
+    real(8) :: hA, hB
+    mesh_cfg%meshType = 3
+    mesh_cfg%gc = [2, 2, 2]
+    mesh_cfg%delthe = 0.d0
+    taper_i = 1
+    taper_f = 0.1d0
+    call make_block(blk(1), [1, 1, 1], box_map([0.d0, 0.d0, 0.d0], [1.d0, 1.d0, 1.d0]))
+    taper_i = -1
+    call make_block(blk(2), [4, 4, 4], box_map([0.4d0, -1.d0, -1.d0], [1.d0, 3.d0, 3.d0]))
+    call owner_measure(blk, 1, 2, 1.d-13, hA, hB)
+    write(*,'(A,ES12.5,A,ES12.5,A,ES12.5)') '  owner by the node mean: h of A ', hA, ' (its cell ', &
+      blk(1)%vol(1,1,1)**(1.d0/3.d0), '), centroid x ', x24(blk(1), [1, 1, 1])
+    call check(abs(hA - blk(1)%vol(1,1,1)**(1.d0/3.d0)) <= 1.d-15, &
+      'owner by the node mean: the cell whose node mean lies in B not measured')
+  end subroutine owner_by_node_mean
 
 end program cut_geometry_check
