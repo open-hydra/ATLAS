@@ -668,6 +668,9 @@ contains
     vcov = 0.d0
     mcov = 0.d0
     hasp = .false.
+    call refuse_flat(iG, sgG)
+    call refuse_flat(iH, sgH)
+    if (res%ierr /= 0) return
 
     ! 24-tetrahedron centroids of every cell of both blocks, ghost cells included; node means of G's cells
     allocate(x24G(3, lbG(1):ubG(1), lbG(2):ubG(2), lbG(3):ubG(3)), x24H(3, lbH(1):ubH(1), lbH(2):ubH(2), lbH(3):ubH(3)))
@@ -721,6 +724,28 @@ contains
       res%ierr = code
       res%msg = text
     end subroutine fail
+
+    ! A cell of block ib whose signed 24-tetrahedron volume, taken in the frame of the block (sg), is not above
+    ! 1e-12 of the cube of its node-box diagonal is flat or inverted: it has no volume to cut or to divide by
+    subroutine refuse_flat(ib, sg)
+      integer, intent(in) :: ib
+      real(8), intent(in) :: sg
+      real(8) :: v(3,8), vol, sv, x(3), dg
+      integer :: i, j, k
+      character(len=300) :: t
+      if (res%ierr /= 0) return
+      do k = 1, blk(ib)%dim(3); do j = 1, blk(ib)%dim(2); do i = 1, blk(ib)%dim(1)
+        v = cell_nodes(blk(ib), i, j, k)
+        call hexCentroid24(v, vol, x, sv)
+        dg = norm(maxval(v, dim=2) - minval(v, dim=2))
+        if (sg*sv > 1.d-12*dg**3) cycle
+        write(t,'(A,I0,A,3(I0,A),ES9.2,A,ES9.2,A)') '[ERROR] chimera-cut: block ', ib, ' cell (', i, ', ', j, ', ', &
+          k, '): signed volume ', sg*sv, ' m3, not above 1e-12 of its node-box diagonal cubed (', dg**3, &
+          ' m3): a flat or inverted cell cannot be cut'
+        call fail(11, trim(t))
+        return
+      enddo; enddo; enddo
+    end subroutine refuse_flat
 
     subroutine centroids(b, lb, ub, x)
       class(block_type), intent(in) :: b

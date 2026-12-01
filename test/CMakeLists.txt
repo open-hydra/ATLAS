@@ -1959,6 +1959,8 @@ set_tests_properties(cut-clip PROPERTIES
 # pieces and merged groups, the closure of every cut cell, the volume balance and the donor weights; the donor rule
 # of an owner near an edge of its ghost layer; a box pair against its closed form; the owner of an overlap
 # thinner than half a cell of one block.
+# A flat and an inverted cell of the cut block are refused (signed volume not above 1e-12 of the node-box diagonal
+# cubed), naming the first such cell.
 add_executable(cut_geometry_check common/cut_geometry_check.f90 ${CMAKE_SOURCE_DIR}/src/common/grid.f90
     ${CMAKE_SOURCE_DIR}/src/common/geometry_intersection.f90 ${CMAKE_SOURCE_DIR}/src/common/cut_overlap.f90)
 target_link_libraries(cut_geometry_check PRIVATE ORION)

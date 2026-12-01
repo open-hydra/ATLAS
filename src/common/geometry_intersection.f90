@@ -513,12 +513,15 @@ contains
   ! hexTetrahedra weighted by their signed volumes, the same for either node order
   ! (right- or left-handed). The volume equals the trilinear volume of compute_volume
   ! (grid_mod) in exact arithmetic; the centroid is not the trilinear one on a cell with
-  ! twisted faces. A cell of zero volume gets vol = 0 and its node mean.
-  subroutine hexCentroid24(vertices, vol, x)
+  ! twisted faces. A cell of zero volume gets vol = 0 and its node mean. svol: the signed
+  ! sum of the 24 volumes, of the sign of the cell's (i,j,k) frame (negative on an
+  ! inverted cell of a right-handed block).
+  subroutine hexCentroid24(vertices, vol, x, svol)
     implicit none
     real(8), dimension(3,8), intent(in) :: vertices
     real(8), intent(out)                :: vol
     real(8), dimension(3), intent(out)  :: x
+    real(8), intent(out), optional      :: svol
 
     real(8) :: t(3,4,24), s(24), sv, sumv, m(3)
     integer :: n
@@ -531,6 +534,7 @@ contains
       sumv = sumv + sv
       m    = m + sv*(t(:,1,n) + t(:,2,n) + t(:,3,n) + t(:,4,n))/4.d0
     end do
+    if (present(svol)) svol = sumv
     if (sumv == 0.d0) then
       vol = 0.d0
       x   = sum(vertices, dim=2)/8.d0

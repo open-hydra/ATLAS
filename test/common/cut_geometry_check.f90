@@ -4,7 +4,7 @@
 !> volume balance, the bounds of the open volumes, the merging rules and the donor weights; the donor rule of an
 !> owner on a target near an edge of its ghost layer; a box pair whose every number has a closed form; a box pair
 !> whose corner cells score two partners exactly alike; the trilinear inverse among large coordinates; the owner of
-!> an overlap thinner than half a cell of one block.
+!> an overlap thinner than half a cell of one block; a flat and an inverted cell refused.
 program cut_geometry_check
   use grid_mod, only: block_type, mesh_cfg
   use intersection_mod, only: hexCentroid24, norm
@@ -26,6 +26,9 @@ program cut_geometry_check
   end type map_t
 
   integer :: nfail = 0
+  ! a node plane i = warp_i of the next block built moved to x = warp_x (none when warp_i < 0)
+  integer :: warp_i = -1
+  real(8) :: warp_x = 0.d0
 
   ! cut cells, retired cells, pieces, merged groups; on Aeq0.5, A0e0.5 and A0e1e-6 a layer of cut cells has the open
   ! fraction 0.5 in exact arithmetic, not small under the band
@@ -47,6 +50,7 @@ program cut_geometry_check
   call tied_partners()
   call inverse_at_large_coordinates()
   call owner_of_a_thin_overlap()
+  call flat_and_inverted_cells()
 
   if (nfail > 0) then
     write(*,'(A,I0,A)') 'cut-geometry: ', nfail, ' check(s) FAILED'
@@ -126,6 +130,7 @@ contains
     enddo; enddo; enddo
     do k = 0, n(3); do j = 0, n(2); do i = 0, n(1)
       b%node(i,j,k)%c(1:3) = map_point(mp, dble(i)/dble(n(1)), dble(j)/dble(n(2)), dble(k)/dble(n(3)))
+      if (i == warp_i) b%node(i,j,k)%c(1) = warp_x
     enddo; enddo; enddo
     call b%build_geometry()
   end subroutine make_block
@@ -613,5 +618,35 @@ contains
     call check(abs(hB - 0.1d0) <= 1.d-15, 'owner of a thin overlap: B not measured 0.1')
     call check(hA > hB, 'owner of a thin overlap: A, with no cell inside B, measured below B')
   end subroutine owner_of_a_thin_overlap
+
+  ! ----------------------------------------------------------------------------------- flat and inverted cells
+
+  ! The box pair with G's node plane i = 4 (x = 1) moved to x = 0.75 (onto plane 3: the cells i = 4 are flat) or to
+  ! x = 1.3 (beyond plane 5: the cells i = 5 are inverted): the pair is refused, naming the first such cell
+  subroutine flat_and_inverted_cells()
+    type(block_type) :: blk(2)
+    type(cut_face_mask_t) :: m105(6), m106(6)
+    type(cut_result_t) :: res
+    integer :: leg
+    real(8) :: x(2) = [0.75d0, 1.3d0]
+    character(len=8) :: what(2) = ['flat    ', 'inverted']
+    character(len=12) :: cell(2) = ['(4, 1, 1)   ', '(5, 1, 1)   ']
+    mesh_cfg%meshType = 3
+    mesh_cfg%gc = [2, 2, 2]
+    mesh_cfg%delthe = 0.d0
+    do leg = 1, 2
+      warp_i = 4
+      warp_x = x(leg)
+      call make_block(blk(1), [8, 8, 8], box_map([0.d0, 0.d0, 0.d0], [2.d0, 2.d0, 2.d0]))
+      warp_i = -1
+      call make_block(blk(2), [5, 5, 5], box_map([0.5625d0, 0.59375d0, 0.53125d0], [0.9375d0, 0.9375d0, 0.9375d0]))
+      call masks(blk(2)%dim, [.true., .true., .true., .true., .true., .true.], m105)
+      call masks(blk(1)%dim, [.false., .false., .false., .false., .false., .false.], m106)
+      call cut_pair(blk, 2, 1, m105, m106, 1.d-13, res)
+      write(*,'(A,A,A,I0,A,A)') '  ', trim(what(leg)), ' cell: code ', res%ierr, ': ', trim(res%msg)
+      call check(res%ierr == 11 .and. index(res%msg, 'block 1 cell '//trim(cell(leg))//': signed volume') > 0 .and. &
+        index(res%msg, 'a flat or inverted cell cannot be cut') > 0, trim(what(leg))//' cell: not refused')
+    enddo
+  end subroutine flat_and_inverted_cells
 
 end program cut_geometry_check
