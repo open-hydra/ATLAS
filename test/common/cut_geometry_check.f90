@@ -36,6 +36,8 @@ program cut_geometry_check
   ! a node plane i = warp_i of the next block built moved to x = warp_x (none when warp_i < 0)
   integer :: warp_i = -1
   real(8) :: warp_x = 0.d0
+  ! a translation of every node of the next blocks built
+  real(8) :: shift(3) = 0.d0
 
   call read_partners()
   ! cut cells, retired cells, pieces, merged groups; on Aeq0.5, A0e0.5 and A0e1e-6 a layer of cut cells has the open
@@ -54,6 +56,10 @@ program cut_geometry_check
   call geometry('Aeq0.5', 172, 80, 680, 45, 8.333333d-2, 8.333333d-2)
   call geometry('A0e0.5', 130, 45, 480, 80, 8.333333d-2, 1.000000d-1)
   call geometry('A0e1e-6', 130, 45, 480, 105, 8.333333d-2, 1.027040d-1)
+  ! faces on grid planes 1e5 h from the origin: the round-off of the coordinates, 2e-12, is above 1e-12 h = 8e-14;
+  ! the snap and every round-off threshold scale with it (ru = 1.4e3), the numbers are those of Aeq0
+  call geometry('Aeq0', 192, 96, 440, 48, 8.333333d-2, 8.333333d-2, far=.true.)
+  call cells_too_small()
   call owner_rule_near_an_edge()
   call box_pair(0)
   call box_pair(1)
@@ -163,7 +169,7 @@ contains
       b%node(i,j,k)%c = 0.d0
     enddo; enddo; enddo
     do k = 0, n(3); do j = 0, n(2); do i = 0, n(1)
-      b%node(i,j,k)%c(1:3) = map_point(mp, dble(i)/dble(n(1)), dble(j)/dble(n(2)), dble(k)/dble(n(3)))
+      b%node(i,j,k)%c(1:3) = map_point(mp, dble(i)/dble(n(1)), dble(j)/dble(n(2)), dble(k)/dble(n(3))) + shift
       if (i == taper_i) b%node(i,j,k)%c(2:3) = taper_c + taper_f*(b%node(i,j,k)%c(2:3) - taper_c)
       if (i == warp_i) b%node(i,j,k)%c(1) = warp_x
     enddo; enddo; enddo
@@ -307,41 +313,50 @@ contains
 
   ! ------------------------------------------------------------------------------------------------ the geometries
 
-  subroutine geometry(name, n1, n2, npc, ngr, hbG, hbH)
+  ! far: every node translated by 1e5 h_G along (1, 1, 1); the tolerances of the checks of round-off times ru
+  subroutine geometry(name, n1, n2, npc, ngr, hbG, hbH, far)
     character(len=*), intent(in) :: name
     integer, intent(in) :: n1, n2, npc, ngr
     real(8), intent(in) :: hbG, hbH
+    logical, intent(in), optional :: far
     type(block_type) :: blk(2)
     type(cut_face_mask_t) :: m105(6), m106(6)
     type(cut_result_t) :: res
-    real(8) :: snap, hG, hH, hc, mG, mH
+    real(8) :: snap, hG, hH, hc, mG, mH, xG, xH, ru
     integer :: npieces, p, g, i, j, k, nbad, t, nref1
     integer :: s(3), q(3)
     character(len=200) :: tag
-    call build_pair(name, blk, m105, m106)
-    hG = min_size(blk(1))
-    hH = min_size(blk(2))
-    snap = 1.d-12*min(hG, hH)
-    call cut_pair(blk, 2, 1, m105, m106, snap, res)
     tag = trim(name)//': '
+    if (present(far)) then
+      shift = 1.d5*hbG
+      tag = trim(name)//' far: '
+    endif
+    call build_pair(name, blk, m105, m106)
+    shift = 0.d0
+    call block_scales(blk(1), hG, xG)
+    call block_scales(blk(2), hH, xH)
+    snap = pair_snap(hG, hH, xG, xH)
+    call cut_pair(blk, 2, 1, m105, m106, snap, res)
     call check(res%ierr == 0, trim(tag)//'cut_pair stopped: '//trim(res%msg))
     if (res%ierr /= 0) return
+    ru = res%ru
     npieces = 0
     do p = 1, res%npc
       if (norm(res%ps(:,p)) > 1.d-10*hH**2) npieces = npieces + 1
     enddo
-    write(*,'(A,A10,4(A,I0),A,ES9.2,A,ES9.2,A,ES9.2,A,2ES10.2)') '  ', name, ' class1 ', count(res%cls == 1), &
-      ' class2 ', count(res%cls == 2), ' pieces ', npieces, ' groups ', res%ngroup, '  closure ', res%closure, &
-      ' piecesum ', res%pdefect/hH**2, ' K2.3 ', abs(res%vcut - res%vdiv)/res%vdiv, ' o ', res%omin, res%omax - 1.d0
+    write(*,'(A,A14,4(A,I0),A,ES9.2,A,ES9.2,A,ES9.2,A,2ES10.2,A,ES9.2)') '  ', tag(1:len_trim(tag)-1), ' class1 ', &
+      count(res%cls == 1), ' class2 ', count(res%cls == 2), ' pieces ', npieces, ' groups ', res%ngroup, &
+      '  closure ', res%closure, ' piecesum ', res%pdefect/hH**2, ' K2.3 ', abs(res%vcut - res%vdiv)/res%vdiv, &
+      ' o ', res%omin, res%omax - 1.d0, ' ru ', ru
     call check(count(res%cls == 1) == n1, trim(tag)//'number of cut cells')
     call check(count(res%cls == 2) == n2, trim(tag)//'number of retired cells')
     call check(npieces == npc, trim(tag)//'number of pieces')
     call check(res%npc == npc, trim(tag)//'a piece below 1e-10 h_H^2')
     call check(res%ngroup == ngr, trim(tag)//'number of merged groups')
-    call check(res%closure <= 1.4d-12, trim(tag)//'closure of a cut cell')
-    call check(res%pdefect <= 1.d-12*hH**2, trim(tag)//'pieces of a facelet do not sum to the facelet')
-    call check(abs(res%vcut - res%vdiv) <= 5.d-14*res%vdiv, trim(tag)//'volume removed against the overlap volume')
-    call check(res%omin >= -1.d-13 .and. res%omax <= 1.d0 + 1.4d-13, trim(tag)//'raw open fraction out of bounds')
+    call check(res%closure <= ru*1.4d-12, trim(tag)//'closure of a cut cell')
+    call check(res%pdefect <= ru*1.d-12*hH**2, trim(tag)//'pieces of a facelet do not sum to the facelet')
+    call check(abs(res%vcut - res%vdiv) <= ru*5.d-14*res%vdiv, trim(tag)//'volume removed against the overlap volume')
+    call check(res%omin >= -ru*1.d-13 .and. res%omax <= 1.d0 + ru*1.4d-13, trim(tag)//'raw open fraction out of bounds')
     ! merging: every small cut cell in one pair with a face neighbour of open fraction 0.5 or more
     nbad = 0
     do k = 1, res%nG(3); do j = 1, res%nG(2); do i = 1, res%nG(1)
@@ -386,9 +401,9 @@ contains
     call check(nbad == 0, trim(tag)//'a partner differs from the reference implementation''s')
     ! donors
     hc = min(hG, hH)
-    call donors(res%ret, res%nret, blk(2), 'retired', .true., hc, tag)
-    call donors(res%f106, res%n106, blk(2), '106', .true., hc, tag)
-    call donors(res%f105, res%n105, blk(1), '105', .false., hc, tag)
+    call donors(res%ret, res%nret, blk(2), 'retired', .true., hc, snap, tag)
+    call donors(res%f106, res%n106, blk(2), '106', .true., hc, snap, tag)
+    call donors(res%f105, res%n105, blk(1), '105', .false., hc, snap, tag)
     ! non-vacuity
     call check(res%npc > 0 .and. count(res%cls == 1) > 0, trim(tag)//'no piece or no cut cell')
     ! owner measure, to the seven digits of the reference values
@@ -423,15 +438,16 @@ contains
   end function later
 
   ! Donor sets: positive weights summing to 1; where nothing was dropped or merged, the weights reproduce the target
-  ! (trilinear on the 24-tetrahedron centroids); an owner's set (retired, 106) drops exactly the edge and corner
-  ! ghosts, renormalising the others, and keeps none
-  subroutine donors(fl, n, b, what, owner, h, tag)
+  ! (trilinear on the 24-tetrahedron centroids; to 1e-13 h + (snap - 1e-12 h), h the smaller cell size of the pair:
+  ! 1e-13 h when the snap is 1e-12 h); an owner's set (retired, 106) drops exactly the edge and corner ghosts,
+  ! renormalising the others, and keeps none
+  subroutine donors(fl, n, b, what, owner, h, snap, tag)
     type(cut_fill_t), intent(in) :: fl(:)
     integer, intent(in) :: n
     type(block_type), intent(in) :: b
     character(len=*), intent(in) :: what, tag
     logical, intent(in) :: owner
-    real(8), intent(in) :: h
+    real(8), intent(in) :: h, snap
     integer :: t, m, q, nw, nx, na, nk, nd
     real(8) :: x(3), dsum, wmax, xmax
     logical :: drop
@@ -479,7 +495,9 @@ contains
     enddo
     call check(nw == 0, trim(tag)//what//' donors: a set empty or a weight not positive')
     call check(wmax <= 1.d-12, trim(tag)//what//' donors: weights do not sum to 1')
-    call check(xmax <= 1.d-13, trim(tag)//what//' donors: weights do not reproduce the target')
+    write(*,'(A,A,A,ES9.2,A,ES9.2)') '  ', trim(tag)//what, ' donors: sum of weights - 1 up to', wmax, &
+      ', target reproduced to', xmax
+    call check(xmax <= 1.d-13 + (snap - 1.d-12*h)/h, trim(tag)//what//' donors: weights do not reproduce the target')
     call check(na == 0, trim(tag)//what//' donors: a dropped vertex is not an edge or corner ghost, or a kept weight '// &
       'is not its raw weight renormalised')
     call check(nk == 0, trim(tag)//what//' donors: an edge or corner ghost kept')
@@ -986,5 +1004,33 @@ contains
         '(3, 2, 1) -> (3, 1, 1)')
     endif
   end subroutine partners_by_position
+
+  ! ------------------------------------------------------------------------------- cells too small for coordinates
+
+  ! The box pair translated by 1e8: its smallest cell (0.1875) 5.3e8 times below its coordinates, ru = 7.6e6 above
+  ! 1e6: refused with both blocks named
+  subroutine cells_too_small()
+    type(block_type) :: blk(2)
+    type(cut_face_mask_t) :: m105(6), m106(6)
+    type(cut_result_t) :: res
+    real(8) :: hG, hH, xG, xH
+    mesh_cfg%meshType = 3
+    mesh_cfg%gc = [2, 2, 2]
+    mesh_cfg%delthe = 0.d0
+    shift = 1.d8
+    call make_block(blk(1), [8, 8, 8], box_map([0.d0, 0.d0, 0.d0], [2.d0, 2.d0, 2.d0]))
+    call make_block(blk(2), [5, 5, 5], box_map([0.5625d0, 0.59375d0, 0.53125d0], [0.9375d0, 0.9375d0, 0.9375d0]))
+    shift = 0.d0
+    call masks(blk(2)%dim, [.true., .true., .true., .true., .true., .true.], m105)
+    call masks(blk(1)%dim, [.false., .false., .false., .false., .false., .false.], m106)
+    call block_scales(blk(1), hG, xG)
+    call block_scales(blk(2), hH, xH)
+    call cut_pair(blk, 2, 1, m105, m106, pair_snap(hG, hH, xG, xH), res)
+    write(*,'(A,I0,A,ES9.2,A,A)') '  cells too small for their coordinates: code ', res%ierr, ', ru ', res%ru, ': ', &
+      trim(res%msg)
+    call check(res%ierr == 12 .and. index(res%msg, 'blocks 2 and 1: the smallest cell') > 0 .and. &
+      index(res%msg, 'too small for their coordinates in double precision') > 0, &
+      'cells too small for their coordinates: not refused, or the blocks not named')
+  end subroutine cells_too_small
 
 end program cut_geometry_check
