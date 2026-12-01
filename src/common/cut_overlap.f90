@@ -75,7 +75,7 @@ module cut_overlap_mod
     real(8) :: closure = 0.d0                 ! max over class-1 cells of |sum open faces - sum pieces| / h^2
     real(8) :: omin = huge(1.d0), omax = -huge(1.d0)   ! raw open fraction over the shell cells
     real(8) :: vcut = 0.d0, vdiv = 0.d0       ! covered volume by cells and by the divergence theorem
-    real(8) :: pdefect = 0.d0                 ! max over 105 facelets of |sum pieces - facelet area vector|
+    real(8) :: pdefect = 0.d0                 ! max over 105 facelets of |sum pieces - facelet area vector| / area
     integer :: ierr = 0
     character(len=600) :: msg = ''
   end type cut_result_t
@@ -1014,10 +1014,11 @@ contains
     ! with the triangle's unit normal as nu: one piece per (facelet, cell of G); the cones of the piece polygons
     ! from the node mean of their cell of G
     subroutine clip_pieces()
-      real(8) :: q(3,4), t(3,3,4), tl(3,3), poly(3,7), S(3), A, X(3), v, m1(3), nu(3), sgn, sfac(3)
+      real(8) :: q(3,4), t(3,3,4), tl(3,3), poly(3,7), S(3), A, X(3), v, m1(3), nu(3), sgn, sfac(3), af
       integer, allocatable :: ids(:), lc(:,:), c2(:,:)
       real(8), allocatable :: lS(:,:), lA(:), lX(:,:), s2(:,:), a2(:), x2(:,:)
-      integer :: f, m, n, e, nid, c, gc(3), sl, nt, np, inner(3), nf, ghost(3), nl, l, mm(6), nn(6), cap
+      integer :: f, m, n, e, nid, c, gc(3), sl, nt, np, inner(3), nf, ghost(3), nl, l, mm(6), nn(6), cap, nout
+      character(len=300) :: txt
       cap = 64
       allocate(lc(3,cap), lS(3,cap), lA(cap), lX(3,cap))
       allocate(res%ph(4,64), res%pf(2,64), res%pg(3,64), res%ps(3,64), res%px(3,64))
@@ -1026,6 +1027,7 @@ contains
       nn = [nH(3), nH(3), nH(3), nH(3), nH(2), nH(2)]
       do f = 1, 6
         if (.not. allocated(is105(f)%m)) cycle
+        nout = 0
         do n = 1, nn(f); do m = 1, mm(f)
           if (.not. is105(f)%m(m,n)) cycle
           call facelet_cells(f, m, n, nH, 1, inner, nf, ghost)
@@ -1035,9 +1037,11 @@ contains
           call fan(q, t)
           nl = 0
           sfac = 0.d0
+          af = 0.d0
           do e = 1, 4
             nu = 0.5d0*cross_product(t(:,2,e) - t(:,1,e), t(:,3,e) - t(:,1,e))
             sfac = sfac + nu
+            af = af + norm(nu)
             if (norm(nu) == 0.d0) cycle
             nu = nu/norm(nu)
             call hash_query(hGi, minval(t(:,:,e), dim=2) - snap, maxval(t(:,:,e), dim=2) + snap, ids, nid)
@@ -1095,8 +1099,17 @@ contains
               call push_piece([inner, f], [m, n], lc(:,l), lS(:,l), t(:,1,1))
             endif
           enddo
-          res%pdefect = max(res%pdefect, norm(S - sfac))
+          ! a facelet whose pieces miss part of it lies partly outside G: that part would carry no flux
+          if (af > 0.d0) res%pdefect = max(res%pdefect, norm(S - sfac)/af)
+          if (norm(S - sfac) > ru*1.d-12*af) nout = nout + 1
         enddo; enddo
+        if (nout > 0) then
+          write(txt,'(A,I0,A,I0,A,I0,A,I0,A)') '[ERROR] chimera-cut: block ', iH, ' face ', f, ': ', nout, &
+            ' facelets declared chimera-cut lie partly outside block ', iG, ': a face of the owner must lie inside '// &
+            'the block it cuts'
+          call fail(13, trim(txt))
+          return
+        endif
       enddo
     end subroutine clip_pieces
 
