@@ -7,8 +7,8 @@ outpath = OUTPATH
 ensure_output_dir()
 
 
-def write_basics(type, name, mat_phases, groups, modeling=None, material_tokens=None):
-    """<name>phase.txt: line 1 = type word [+ ' modeling=<v>'], then one
+def write_basics(type, name, mat_phases, groups, material_tokens=None):
+    """<name>phase.txt: line 1 = type word, then one
     '<name> <groups>[ key=value ...]' line per material. material_tokens is a
     per-material list of 'key=value' strings to append after the group count:
     the constants of the material (dispersed phases). The models file of an
@@ -20,10 +20,7 @@ def write_basics(type, name, mat_phases, groups, modeling=None, material_tokens=
     filename = outpath + name + "phase.txt"
 
     with open(filename, 'w') as f:
-        head = phase_header_word(type)
-        if modeling:
-            head += f" modeling={modeling}"
-        f.write(head + "\n")
+        f.write(phase_header_word(type) + "\n")
         for i, m in enumerate(mat_phases):
             line = f"{m.name} {int(groups[i])}"
             if material_tokens and material_tokens[i]:

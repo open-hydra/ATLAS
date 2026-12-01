@@ -4,8 +4,9 @@ of ICE and for the phase of IGLOO). Run after every [GPB-Phase*] is built: it re
 One record per process GPB can resolve for a material; the coupler keeps the records of the processes the solver runs:
   evaporation  the material's vapour (psat-vapour), energy word "latent"
   combustion   the reaction of particle-mechanism that consumes it and gives gas species, and at most one generated
-               mass: a material of an eulerian dispersed phase with a population, born in that ICE family (the record
-               ends with it)
+               mass: a material, with a population, of the phase that ICE solves, born in that ICE family (the
+               record ends with it). [ICE-Parameters] phase names that phase; when it is not given, it is the one
+               dispersed phase, other than that of [IGLOO-General] phase, where the material has a population
   carry        the reaction that consumes it and gives one condensed product, the material that carried= names on
                its line (the material the drop carries): the gas species it draws and frees, per kg of the
                material; its mass of product per kg of material is the yield= GPB adds to that line
@@ -23,7 +24,7 @@ from PiNeR import get
 import config
 from config import PARTICLE_MECH_DIR, require_burcat
 from ini.condensed import (CP_read_models, CP_read_material, CP_read_psat_pairs, CP_read_enthalpy_datum,
-                           CP_read_particle_mechanism, CP_ice_solidification, CP_is_list)
+                           CP_read_particle_mechanism, CP_ice_solidification, CP_solver_phase, CP_is_list)
 from .builder import THERMO_FILES
 from .constants import CONDENSED_SUFFIX, composition, h_table, melting_point
 
@@ -88,7 +89,7 @@ def _phase_materials(ini, phase):
 
 
 def _gen_fusion(ini, phase):
-    """The materials of an eulerian phase, taken from the database, whose table crosses a melting point
+    """The materials of a dispersed phase, taken from the database, whose table crosses a melting point
     (melting_point): material -> its section, table range, melting point, the other phase, and whether [ICE-Physics]
     of the deck runs its solidification."""
     sec = phase.section
@@ -242,27 +243,28 @@ def write_products_maps(ini, phase_definitions):
     gprefix = _phase_prefix(ini, gas[0].section)
     _, grows = _read_phase_file(config.OUTPATH + gprefix + 'phase.txt')
     gas_W = {r[0]: float(r[1]) for r in grows}
-    # the generated masses: the materials with a population of every eulerian dispersed phase, each born in its ICE
-    # family
-    gens, fusion = {}, {}
-    for p in dispersed:
-        if p.phase_modeling != 'eulerian':
-            continue
-        fusion.update(_gen_fusion(ini, p))
-        sprefix, mats = _phase_materials(ini, p)
-        for m, (groups, Wm, hm, cm) in mats.items():
-            if groups < 1:
+    # the generated masses: the materials with a population of the phase of ICE, or of those that may be it. One that
+    # several of these hold stops GPB only when a reaction makes it.
+    ice, igloo = CP_solver_phase(ini, 'ICE-Parameters'), CP_solver_phase(ini, 'IGLOO-General')
+    gens, fusion, homes = {}, {}, {}
+    if any(CP_read_particle_mechanism(ini, p.section) for p in dispersed):
+        for p in dispersed:
+            prefix = _phase_prefix(ini, p.section)
+            if (prefix != ice + '-') if ice else (igloo and prefix == igloo + '-'):
                 continue
-            if m in gens:
-                raise SystemExit(f"[ERROR] [{p.section}] material {m}: a material of two eulerian phases with a "
-                                 f"population ({gens[m][0]}, {sprefix or '-'}): "
-                                 "a generated mass must name one ICE family")
-            gens[m] = (sprefix or '-', Wm, hm, cm)
+            melts = _gen_fusion(ini, p)
+            sprefix, mats = _phase_materials(ini, p)
+            for m, (groups, Wm, hm, cm) in mats.items():
+                if groups < 1:
+                    continue
+                homes.setdefault(m, []).append(sprefix or '-')
+                gens[m] = (sprefix or '-', Wm, hm, cm)
+                fusion[m] = melts.get(m)
     for p in dispersed:
-        _write_one(ini, p, gas[0].section, gprefix, gas_W, gens, fusion)
+        _write_one(ini, p, gas[0].section, gprefix, gas_W, gens, fusion, homes, ice)
 
 
-def _write_one(ini, phase, gas_section, gprefix, gas_W, gens, fusion):
+def _write_one(ini, phase, gas_section, gprefix, gas_W, gens, fusion, homes, ice):
     sec = phase.section
     name, _, _, thermo = CP_read_models(ini, sec)
     # as the builder: the materials are the database's when no cp is given, or when thermo is given beside cp
@@ -345,6 +347,10 @@ def _write_one(ini, phase, gas_section, gprefix, gas_W, gens, fusion):
                 raise SystemExit(f"{where}: {len(made)} condensed products ({' '.join(made)}): a reaction gives gas "
                                  "species, and at most one condensed product: the material the drop carries, or a generated "
                                  "mass")
+            if made and len(homes.get(made[0], [])) > 1:
+                raise SystemExit(f"{where}: {made[0]} has a population in several phases ({' '.join(homes[made[0]])}) "
+                                 "and the generated mass is born in one, the phase of ICE: name it with phase in "
+                                 "[ICE-Parameters]")
             kinds = []
             if made:
                 if carried_of.get(fuel) == made[0]:
@@ -356,9 +362,10 @@ def _write_one(ini, phase, gas_section, gprefix, gas_W, gens, fusion):
                 else:
                     raise SystemExit(f"{where}: condensed product {made[0]}: neither the material {fuel} "
                                      f"carries (carried by {fuel}: {carried_of.get(fuel, 'none')}) nor a generated "
-                                     "mass, a material with a population of an eulerian dispersed phase: no ICE family "
-                                     f"to receive the generated mass. Declare {made[0]} in the eulerian phase that "
-                                     "receives it")
+                                     "mass, a material with a population of the phase of ICE "
+                                     f"({f'[ICE-Parameters] phase = {ice}' if ice else 'no [ICE-Parameters] phase'}): "
+                                     f"no ICE family to receive the generated mass. Declare {made[0]} in the phase "
+                                     "of ICE")
             else:
                 kinds.append('release' if fuel in carried_of.values() else 'combustion')
             for kind in kinds:
@@ -425,6 +432,8 @@ def _write_one(ini, phase, gas_section, gprefix, gas_W, gens, fusion):
                 _require_fusion(prod, fuel, fusion)
                 tail += f" {gens[prod][0]}"
                 gen_of[fuel] = prod
+                print(f" -- {prod}: the generated mass of {fuel}, born in the phase {gens[prod][0].rstrip('-') or '-'}"
+                      + ("" if ice else ", which ICE must solve (no [ICE-Parameters] phase here)"))
             records[fuel].append((kind, 'formation', hf, terms, eq, tail))
             if kind == 'carry':
                 yields[fuel] = nu_prod
@@ -463,7 +472,7 @@ def _write_one(ini, phase, gas_section, gprefix, gas_W, gens, fusion):
     unused = [m for m, t in zip(materials, tokens) if _given(t.get('d-gen')) and m not in gen_of]
     if unused and (not gen_of or CP_is_list(ini, sec, 'd-gen')):
         raise SystemExit(f"[ERROR] [{sec}] material {unused[0]}: d-gen is given and its reaction generates no mass "
-                         "(no condensed product that is a material of an eulerian phase with a population)")
+                         "(no condensed product that is a material of the phase of ICE with a population)")
 
     _add_yields(config.OUTPATH + name + 'phase.txt', yields)
     path = config.OUTPATH + name + 'products.txt'

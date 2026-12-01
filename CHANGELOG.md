@@ -35,8 +35,8 @@ All notable changes to ATLAS are listed here. The format follows
 - `<name>products.txt`: the gas species each dispersed material becomes per kg (evaporation, combustion, carry
   and release records), written beside the phase file for hydra-MI2. Reactions: `particle-mechanism`, from the case
   directory or `database/particle-combustion/`.
-- The generated mass of a burning material: a condensed product of its reaction that is a material of an eulerian phase is
-  born in that ICE family; `d-gen` gives its diameter. A generated mass whose table crosses its melting point (from the
+- The generated mass of a burning material: a condensed product of its reaction that is a material of the phase of ICE
+  is born in that ICE family; `d-gen` gives its diameter. A generated mass whose table crosses its melting point (from the
   database's other phases of the substance) needs `solidification = on`, or a table that ends below it.
 - New keys: `d-stop`, `d-burnout`, `d-gen`, `T-burn`, `carry`, `carried`, `carried-0`, `residue`, `d-residue`.
 - GPB, a dispersed material's breakup model (`breakup`) and its constants, as rows of `<name>models.txt` for IGLOO.
@@ -53,6 +53,8 @@ All notable changes to ATLAS are listed here. The format follows
   no `<name>models.txt`. See [Constants of the materials](docs/user-guide/gpb/condensed-solid.md#constants-of-the-materials).
 - **Breaking.** The keys that chose a model (`evaporation`, `combustion`, `solidification`, `breakup`, ...) stop GPB:
   the models are chosen in the input of the solver (`[ICE-Physics]` for ICE).
+- **Breaking.** `modeling` is ignored, with a warning, and not written: each solver names its phase. Generated mass is
+  born in the phase of `[ICE-Parameters] phase`; a material in several phases needs it.
 - **Breaking.** A generated mass that crosses its melting point needs `solidification = on` in `[ICE-Physics]` of the
   deck. A missing `d-gen`, or burning constants without a reaction, is now a warning.
 - **Breaking.** GPB, the oxide cap is now a carried material, as IGLOO names it: `xi-cap` is `share`; rows of kind

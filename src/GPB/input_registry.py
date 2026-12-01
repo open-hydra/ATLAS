@@ -34,7 +34,6 @@ GPB_PHASE = [
         False,
         'Phase model selector for the current section.',
     ),
-    RegistryEntry('GPB-Phase*', 'modeling', '', 'lagrangian,eulerian', False, 'Dispersed phase treatment the solver will use; written on line 1 of <name>phase.txt as modeling=<value>.'),
     RegistryEntry('GPB-Phase*', 'name', '', '', False, 'Prefix for generated output files.'),
     RegistryEntry('GPB-Phase*', 'Tmin', '1', '>0', False, 'Minimum tabulation temperature [K] (integer; the tables have a 1 K step).'),
     RegistryEntry('GPB-Phase*', 'Tmax', '5000', '>0', False, 'Maximum tabulation temperature [K] (integer; the tables have a 1 K step).'),
@@ -78,7 +77,7 @@ GPB_EQUILIBRIUM = [
 
 GPB_CONDENSED = [
     RegistryEntry('GPB-Condensed', 'thermo', 'NASA9', 'NASA7,NASA9,Burcat,custom', False, 'Source of the material thermodynamics: a database (NASA7, NASA9, Burcat; NASA9 when both thermo and cp are absent) supplies every material it holds; a material it lacks takes the constant cp and rho of the section, and h0 when other materials come from the database. custom takes every material from the CondensedMaterial substances of custom.py (cp, rho, k and optionally the enthalpy and p_sat as functions of T). With cp and no thermo every material is constant. SP-database is the former name of custom.'),
-    RegistryEntry('GPB-Condensed', 'material', 'ATLAS', '', False, 'Condensed-phase material names.'),
+    RegistryEntry('GPB-Condensed', 'material', 'A', '', False, 'Condensed-phase material names.'),
     RegistryEntry('GPB-Condensed', 'groups', '1', '', False, 'Group index per condensed material.'),
     RegistryEntry('GPB-Condensed', 'h0', '', '', False, 'Optional enthalpy at 298.15 K [J/kg], one per fixed-cp material; makes the Enthalpy column absolute (`h = cp*T + h0 - cp*298.15`, header Enthalpy_abs).'),
     RegistryEntry('GPB-Condensed', 'psat-vapour', '', '', False, 'Vapour species of the thermo database (thermo = NASA9 or Burcat), one per material, none to skip one: adds the columns Psat [Pa], Lv [J/kg], Mv [kg/kmol] and Cpv [J/(kg K)] to <name>properties.dat, from the liquid/vapour pair: `p_sat = 1e5*exp(-(g_vap - g_liq)/(R*T))`, `Lv = (h_vap - h_liq)/Mv`, `Cpv = cp_vap/Mv` (dispersed phases only).'),
@@ -107,7 +106,7 @@ GPB_CONDENSED = [
     RegistryEntry('GPB-Condensed', 'T-ign', '', '', False, 'Ignition temperature [K] of the Beckstead model: the particle is inert below it.'),
     RegistryEntry('GPB-Condensed', 'd-stop', '', '', False, 'Diameter [m] of the residue a burning drop leaves: below it the drop no longer burns and stays, inert (both models, ICE and IGLOO). Absent or 0: the drop burns out.'),
     RegistryEntry('GPB-Condensed', 'd-burnout', '', '', False, 'Diameter [m] at which a burning drop without residue is removed and handed whole to the gas (ICE and IGLOO). Absent or 0: the bound built into the solvers, a drop mass of 1e-20 kg.'),
-    RegistryEntry('GPB-Condensed', 'd-gen', '', '', False, 'Diameter [m] of the generated drops a burning material makes, when its reaction makes a condensed product that is a material of an eulerian phase (the generated mass, born in that ICE family). Absent there: a warning, and the input of the solver must give it. GPB stops when it is given and nothing is generated.'),
+    RegistryEntry('GPB-Condensed', 'd-gen', '', '', False, 'Diameter [m] of the generated drops a burning material makes, when its reaction makes a condensed product that is a material, with a population, of the phase of ICE (the generated mass, born in that ICE family). Absent there: a warning, and the input of the solver must give it. GPB stops when it is given and nothing is generated.'),
     RegistryEntry('GPB-Condensed', 'T-melt', '', '', False, 'Melting temperature [K] (solidification). Absent: that of a liquid (L) of the database.'),
     RegistryEntry('GPB-Condensed', 'h-fus', '', '', False, 'Heat of fusion [J/kg] (solidification). Absent: that of a liquid (L) of the database, at its melting point.'),
     RegistryEntry('GPB-Condensed', 'cp-solid', '', '', False, 'Specific heat of the solid [J/kg/K] (solidification). Absent: that of a liquid (L) of the database, at its melting point.'),

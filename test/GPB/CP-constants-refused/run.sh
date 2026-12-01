@@ -53,7 +53,6 @@ accepts 'carried = AL2O3(L)\nshare = 0.2\nK-burn = 1e-6\nB1 = 40'
 holds 'H2O(L)' 'K-burn=1e-06 '; holds 'H2O(L)' 'share=0.2 carried=AL2O3(L) B1=40'
 holds 'AL2O3(L)' 'K-burn=0 '; holds 'AL2O3(L)' 'T-melt=2327 '; lacks 'AL2O3(L)' 'B1'; lacks 'AL2O3(L)' 'share'
 # a constant of IGLOO in a phase of ICE, and any constant in a solid
-refuses 'modeling = eulerian\nB1 = 40'         'B1: a constant only IGLOO reads, in a phase of ICE'
 sed 's/condensed-dispersed/solid/; /psat-vapour/d' input.ini > _solid.ini && mv input.ini _keep.ini && mv _solid.ini input.ini
 if gpb 'T-melt = 2327'; then mv _keep.ini input.ini; fail "a solid phase: GPB did not stop"; fi
 mv _keep.ini input.ini

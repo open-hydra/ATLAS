@@ -1,2 +1,2 @@
-condensed-dispersed modeling=eulerian
+condensed-dispersed
 dummy 1

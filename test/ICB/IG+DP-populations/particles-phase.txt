@@ -1,2 +1,2 @@
-condensed-dispersed modeling=eulerian
+condensed-dispersed
 AL2O3(L) 2

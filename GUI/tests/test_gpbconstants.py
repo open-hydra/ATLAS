@@ -80,11 +80,11 @@ class EmptyCells(unittest.TestCase):
 
 
 class ModelKeys(unittest.TestCase):
-    def issues(self, *params):
+    def issues(self, *params, level="error"):
         model = GPBDocument()
         model.phases = [GPBPhase([("type", "condensed-dispersed"), ("name", "part"), ("material", "AL(L)"),
                                   ("thermo", "NASA9"), ("rho", "1540")] + list(params))]
-        return [text for level, _i, text in model.validate() if level == "error"]
+        return [text for lv, _i, text in model.validate() if lv == level]
 
     def test_a_model_key_is_an_error(self):
         self.assertEqual(self.issues(("K-burn", "1e-6")), [])
@@ -92,6 +92,11 @@ class ModelKeys(unittest.TestCase):
             found = self.issues((key, "x"))
             self.assertEqual(len(found), 1, found)
             self.assertIn(f"{key} chooses a model", found[0])
+
+    def test_modeling_is_a_warning(self):
+        self.assertEqual(self.issues(("modeling", "eulerian")), [])
+        found = self.issues(("modeling", "eulerian"), level="warning")
+        self.assertEqual(len([t for t in found if "modeling is not used" in t]), 1, found)
 
     def test_a_wrong_number_of_values_is_an_error(self):
         self.assertIn("latent-heat has 2 values for 1 material(s)", self.issues(("latent-heat", "1 2"))[0])

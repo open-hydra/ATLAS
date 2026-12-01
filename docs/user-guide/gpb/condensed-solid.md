@@ -16,7 +16,6 @@ Used when liquid droplets or solid particles are carried in a gas suspension.
 ```ini
 [GPB-Phase1]
 type     = condensed-dispersed
-modeling = lagrangian
 material = AL2O3(L)
 k        = 0.25
 cp       = 1000
@@ -104,7 +103,6 @@ Against the IAPWS saturation line the water pair is within 0.1 % at 280–300 K,
 ```ini
 [GPB-Phase1]
 type     = condensed-dispersed
-modeling = lagrangian
 material = AL2O3(L)
 thermo   = NASA9
 rho      = 2500
@@ -167,7 +165,6 @@ in [Custom Substances](../../databases/thermodynamics/custom.md#condensed-materi
 ```ini
 [GPB-Phase1]
 type     = condensed-dispersed
-modeling = lagrangian
 material = AL2O3(L) H2O(L)
 thermo   = NASA9
 rho      = 2500 1000
@@ -180,7 +177,6 @@ For dispersed phases, the user can specify the number of groups to be used for t
 ```ini
 [GPB-Phase1]
 type     = condensed-dispersed
-modeling = lagrangian
 material = AL2O3(L)
 thermo   = NASA9
 rho      = 2500
@@ -210,7 +206,6 @@ flowchart LR
 ```ini
 [GPB-Phase2]
 type     = condensed-dispersed
-modeling = eulerian
 name     = part
 material = AL(L) AL2O3(L)
 thermo   = NASA9
@@ -273,8 +268,8 @@ those without the columns. Direct combustion takes its latent heat from `Lv` or 
 
 #### Constants only IGLOO reads
 
-They follow the others, on the lines that have them. GPB stops on them when `modeling = eulerian`: ICE has neither
-model.
+They follow the others, on the lines that have them. Give them only in the phase of IGLOO: ICE has neither model, and
+stops on a line that holds one.
 
 | For | Constants |
 |---|---|
@@ -313,16 +308,26 @@ the `INPUT/` of the solver: ICE stops on it.
 
 `particle-mechanism`'s reaction for a burning material may give, besides gas species, one condensed product.
 GPB resolves that product as one of two things (any other condensed product stops GPB): the material the drop
-carries (`carried`, above), or a **generated mass** — a material of an *eulerian* dispersed phase with a population
-(`groups >= 1` there), born in that phase's ICE family. A carrying material whose `carried` material is itself
-declared as a generated mass (its own line asks for a population in an eulerian phase) gets both a `carry` record and a
-combustion record: what the drop does not carry is handed to the gas as that generated mass, in the same reaction.
+carries (`carried`, above), or a **generated mass** — a material of the phase that ICE solves, with a population
+(`groups >= 1` there), born in that ICE family. A carrying material whose `carried` material is itself a generated mass
+(it also has a population in the phase of ICE) gets both a `carry` record and a combustion record: what the drop does
+not carry is handed to the gas as that generated mass, in the same reaction.
+
+GPB finds the phase of ICE as ICE does, in the same `input.ini`:
+
+| `input.ini` has | The generated mass is born in |
+|---|---|
+| `[ICE-Parameters] phase` | that phase |
+| only `[IGLOO-General] phase` | another dispersed phase that holds the material |
+| neither | the dispersed phase that holds the material; ICE must solve it |
+
+When more than one phase is left, GPB stops and asks for `[ICE-Parameters] phase`. It does so only if a reaction makes
+the material: otherwise the phase of ICE and that of IGLOO may hold the same one.
 
 A burning material that generates mass needs `d-gen`, the diameter of the generated drops [m]. Without it GPB warns, as
-the solver's input may give it. GPB stops on a `d-gen` where nothing is generated, and on a material with a population
-in two eulerian phases (a generated mass is born in exactly one ICE family). The reaction itself, written out, appears as a comment above the
-material's record of `<name>products.txt`, whose combustion record (or `release`, for the carried mass that, born as
-generated mass whole, goes to the gas) then ends in the eulerian phase's output prefix: see
+the solver's input may give it. GPB stops on a `d-gen` where nothing is generated. The reaction itself, written out,
+appears as a comment above the material's record of `<name>products.txt`, whose combustion record (or `release`, for the carried mass that, born as
+generated mass whole, goes to the gas) then ends in the output prefix of the phase of ICE: see
 [Output Files](./output.md#prefixproductstxt), which hydra-MI2 reads to route the generated mass into that ICE family.
 
 ```ini
@@ -335,7 +340,6 @@ Tmax    = 4000
 
 [GPB-Phase2]
 type       = condensed-dispersed
-modeling   = eulerian
 name       = part
 thermo     = NASA9
 material   = AL(L) AL2O3(L)
@@ -360,7 +364,7 @@ combustion     = Beckstead none
 solidification = off on
 ```
 
-AL2O3(L), the second material of the same eulerian phase, is AL(L)'s generated mass (it has a population, `groups = 1`,
+AL2O3(L), the second material of the same phase, is AL(L)'s generated mass (it has a population, `groups = 1`,
 in the same `[GPB-Phase2]`); this writes `d-gen=1e-06` on AL(L)'s line and ends the
 combustion record of `part-products.txt` with the output prefix of `[GPB-Phase2]` (`part-`).
 

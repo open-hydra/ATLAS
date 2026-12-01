@@ -626,10 +626,6 @@ class GPBPanel(QWidget):
         self.type_combo = type_combo
         form.addRow(self._labelled("type"), type_combo)
 
-        if family in ("condensed", "solid"):
-            form.addRow(self._labelled("modeling"),
-                        self._combo("modeling", gpbmodel.MODELING,
-                                    empty="(solver default)"))
         card.body.addLayout(form)
         card.body.addWidget(kit.hint(gpbmodel.TYPE_BLURB.get(phase.type, "")))
         return card
@@ -994,9 +990,8 @@ class GPBPanel(QWidget):
         if not materials:
             self.shell.warn("No material", "Add a material first.")
             return
-        # what a drop carries is a constant of IGLOO alone
-        columns = CONSTANT_COLUMNS + (
-            [] if phase.get("modeling") == "eulerian" else CARRY_COLUMNS)
+        # what a drop carries (CARRY_COLUMNS) is a constant of IGLOO alone
+        columns = CONSTANT_COLUMNS + CARRY_COLUMNS
         dialog = ColumnTableDialog(
             self, self.kit, phase, materials, columns,
             "Per-material constants",

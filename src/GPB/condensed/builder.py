@@ -32,7 +32,7 @@ class Material:
         """
         self.solution = cantera_solution
 
-def build(type,inifile,section,modeling=None):
+def build(type,inifile,section):
 
     # ---------------------------------------------------
     # Initialization of variables
@@ -193,12 +193,12 @@ def build(type,inifile,section,modeling=None):
         known.append(constants)
         columns.append(VAPOUR_COLUMNS if material.psat_pair is not None else {})
     material_tokens = CP_read_constants(inifile, section, [m.name for m in material_group], groups, dispersed,
-                                        modeling, known, columns)
+                                        known, columns)
 
     # ---------------------------------------------------
     # Write materials name and groups number
     # ---------------------------------------------------
-    CP_IO.write_basics(type, name, material_group, groups, modeling, material_tokens=material_tokens)
+    CP_IO.write_basics(type, name, material_group, groups, material_tokens=material_tokens)
 
     # ---------------------------------------------------
     # Build physical and thermal properties

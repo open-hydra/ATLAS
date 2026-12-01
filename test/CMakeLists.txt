@@ -24,13 +24,25 @@ set_tests_properties(ceafile-reactive-OG PROPERTIES
     ENVIRONMENT "${_TEST_ENV}"
 )
 
-# ---- GPB : CP-fixmat-dispersed (phase-file header + modeling token) -------------
+# ---- GPB : CP-fixmat-dispersed (phase-file header) -------------
 add_test(
     NAME    CP-fixmat-dispersed
     COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/part-phase.txt reference/part-phase.txt && diff fromATLAStoSolver/part-properties.dat reference/part-properties.dat"
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-fixmat-dispersed"
 )
 set_tests_properties(CP-fixmat-dispersed PROPERTIES
+    LABELS      "GPB;regression"
+    TIMEOUT     300
+    ENVIRONMENT "${_TEST_ENV}"
+)
+
+# ---- GPB : CP-fixmat-unnamed (a phase without material: its material is A) -------------
+add_test(
+    NAME    CP-fixmat-unnamed
+    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/part-phase.txt reference/part-phase.txt"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-fixmat-unnamed"
+)
+set_tests_properties(CP-fixmat-unnamed PROPERTIES
     LABELS      "GPB;regression"
     TIMEOUT     300
     ENVIRONMENT "${_TEST_ENV}"
@@ -1121,7 +1133,7 @@ set_tests_properties(IG+CD PROPERTIES
 )
 
 # ---- BCB : DP-tokens-tolerated (P3: key=value tokens on the material line) ----
-# DP-basic with `modeling=lagrangian` on line 1 and `evaporation=CEM alpha-e=0.5`
+# DP-basic with `modeling=lagrangian` (of an earlier GPB) on line 1 and `evaporation=CEM alpha-e=0.5`
 # after `dummy 1` in drop-phase.txt (mesh.tec is a symlink to DP-basic's). The
 # tokens are for the solvers: BCB must ignore them and write DP-basic's BC file.
 add_test(
@@ -2361,20 +2373,6 @@ set_tests_properties(CP-psat-water PROPERTIES
     ENVIRONMENT "${_TEST_ENV}"
 )
 
-# ---- GPB : CP-psat-water-eulerian (the Psat column does not depend on the solver treatment) --------
-# CP-psat-water with `modeling = eulerian`: line 1 of the phase file carries modeling=eulerian and the
-# table is CP-psat-water's (ICE reads the same column as IGLOO).
-add_test(
-    NAME    CP-psat-water-eulerian
-    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/part-phase.txt reference/part-phase.txt && awk -v tol=1e-6 -f ${CMAKE_SOURCE_DIR}/test/numdiff.awk ../CP-psat-water/reference/part-properties.dat fromATLAStoSolver/part-properties.dat"
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-psat-water-eulerian"
-)
-set_tests_properties(CP-psat-water-eulerian PROPERTIES
-    LABELS      "GPB;regression"
-    TIMEOUT     300
-    ENVIRONMENT "${_TEST_ENV}"
-)
-
 # ---- GPB : CP-psat-refuse (a pair of different compositions is refused) ----------------------------
 # CP-psat-water with `psat-vapour = O2`: GPB must stop with exit 1 and the composition message
 # (same expect-failure form as DP-bad-name).
@@ -2749,10 +2747,10 @@ set_tests_properties(CP-gen-dgen-unused PROPERTIES
     ENVIRONMENT "${_TEST_ENV}"
 )
 
-# ---- GPB : CP-gen-two-phases (refused) ---------------------------------------------------------
+# ---- GPB : CP-gen-two-phases (which phase a generated mass is born in: the one of ICE) -------------
 add_test(
     NAME    CP-gen-two-phases
-    COMMAND bash -c "set -o pipefail && rm -rf fromATLAStoSolver && ! ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB 2>&1 | tee gpb.log && grep -q -F 'a generated mass must name one ICE family' gpb.log"
+    COMMAND bash run.sh ${CMAKE_SOURCE_DIR}/ATLAS.sh
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-gen-two-phases"
 )
 set_tests_properties(CP-gen-two-phases PROPERTIES

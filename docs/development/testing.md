@@ -43,7 +43,8 @@ tool. The tests labelled `tutorial` hold the [Tutorials](../tutorials/index.md):
 | `IG-ct-equilibrium` | GPB | `GPB/IG-ct-equilibrium` | The Cantera equilibrium of the tutorial builds the phase: species and composition files as in the reference. |
 | `IG-ct-equilibrium-inerts` | GPB | `GPB/IG-ct-equilibrium-inerts` | Cantera equilibrium with `inerts-mixing = true` and `add-species`: the `cte-mixture` molecular weight of the kept species, each with its own mass fraction; N2 a separate species. |
 | `GPB-launcher-atlasdir` | GPB | `GPB/IG-falloff-irreversible-orders` | `ATLAS.sh` derives `ATLASDIR` from its own location and passes it to GPB when the environment does not set it. |
-| `CP-fixmat-dispersed` | GPB | `GPB/CP-fixmat-dispersed` | Fixed-property dispersed phase: phase-file header and modeling token. |
+| `CP-fixmat-dispersed` | GPB | `GPB/CP-fixmat-dispersed` | Fixed-property dispersed phase: phase-file header. |
+| `CP-fixmat-unnamed` | GPB | `GPB/CP-fixmat-unnamed` | A phase without `material`: its material is named `A`. |
 | `SP-fixmat` | GPB | `GPB/SP-fixmat` | Fixed-property solid phase with the `solid-bulk` header. |
 | `CP-Tvar-dispersed` | GPB | `GPB/CP-Tvar-dispersed` | A Burcat or Cantera table gives the absolute enthalpy (header `Enthalpy_abs`). |
 | `CP-fixmat-h0` | GPB | `GPB/CP-fixmat-h0` | Fixed `cp` plus `h0` gives `Enthalpy_abs` with h(298.15 K) = h0. |
@@ -55,7 +56,6 @@ tool. The tests labelled `tutorial` hold the [Tutorials](../tutorials/index.md):
 | `CP-Tvar-missing` | GPB | `GPB/CP-Tvar-missing` | A material the database lacks, given no constants, stops GPB. |
 | `CP-Tvar-fallback-h0` | GPB | `GPB/CP-Tvar-fallback-h0` | A fallback material next to a database one without `h0` stops GPB: the phase would mix two enthalpy datums. |
 | `CP-psat-water` | GPB | `GPB/CP-psat-water` | `psat-vapour = H2O` adds the columns `Psat`, `Lv`, `Mv`, `Cpv` from the liquid/vapour pair of `nasa9.yaml`: `Psat` held to the IAPWS saturation line at 300 and 350 K, `Lv` to the slope of `Psat` (Clausius–Clapeyron), `Mv` to the atomic weights, `Cpv` and `Lv` to NIST-JANAF; the phase file is that of `CP-fixmat-h0`. |
-| `CP-psat-water-eulerian` | GPB | `GPB/CP-psat-water-eulerian` | The same with `modeling = eulerian`: the `Psat` column does not change. |
 | `CP-psat-refuse` | GPB | `GPB/CP-psat-refuse` | `psat-vapour` naming a species of another composition (`O2` for water) stops GPB. |
 | `IG-fixgas` | GPB | `GPB/IG-fixgas` | Two species given by `gamma`, `mw`, `mil` and `kl` ([Fixed-Gas Mixture](../tutorials/gpb/fixed-gas.md)): the phase and composition files as in the reference, the thermo and transport tables on a sample. |
 | `IG-reactive` | GPB | `GPB/IG-reactive` | A mechanism read by Cantera, NASA9 thermo and Cantera transport ([Cantera Ideal-Gas](../tutorials/gpb/cantera-ideal-gas.md)): phase, composition and `chemistry-info.txt` as in the reference; the thermo, transport, diffusion and rate tables (12 MB) on a sample. |

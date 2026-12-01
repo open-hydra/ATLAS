@@ -16,7 +16,7 @@ def CP_read_models(ini_file,section):
   
   thermo = get(ini_file, section, 'thermo', str)
   if thermo is not None:
-    thermo = thermo.split(';')[0].strip()   # an inline comment stays in the value, as for type and modeling
+    thermo = thermo.split(';')[0].strip()   # an inline comment stays in the value, as for type
   if thermo == 'SP-database':   # the former name of the materials of sp_custom.py, now those of custom.py
     print(f"[WARNING] [{section}] thermo = SP-database is deprecated: write thermo = custom")
     thermo = 'custom'
@@ -39,7 +39,7 @@ def CP_read_material(ini_file,section):
   rho = get(ini_file, section, 'rho', np.ndarray)
 
   if mat is None:
-    mat = 'ATLAS'
+    mat = 'A'
 
   groups = get(ini_file, section, 'groups', np.ndarray)
   if groups is None:
@@ -140,7 +140,7 @@ def _read_constant(ini_file, section, key, nmat):
   return vals, explicit
 
 
-def CP_read_constants(ini_file, section, names, groups, dispersed, modeling, database, columns):
+def CP_read_constants(ini_file, section, names, groups, dispersed, database, columns):
   """The text of each material line after its groups, as lists of key=value. database[i]: the constants the database
   or custom.py gives for material i; the section wins, with a warning where the two differ. columns[i]: the constants
   that columns of the table give for material i, written as 0.
@@ -156,9 +156,6 @@ def CP_read_constants(ini_file, section, names, groups, dispersed, modeling, dat
       continue
     if not dispersed:
       raise SystemExit(f"[ERROR] [{section}] {key}: a constant of a dispersed material; a solid phase has none")
-    if modeling == 'eulerian' and key not in CONSTANT_KEYS:
-      raise SystemExit(f"[ERROR] [{section}] {key}: a constant only IGLOO reads, in a phase of ICE "
-                       "(modeling = eulerian): remove it")
     given[key] = v
   if not dispersed:
     return [[] for _ in names]
@@ -231,13 +228,19 @@ def CP_is_list(ini_file, section, key):
   return vals is not None and len(vals) > 1
 
 
+def CP_solver_phase(ini_file, section):
+  """The name of the phase a solver takes, the key phase of its section ([ICE-Parameters], [IGLOO-General]) of this
+  file; None when it is not given."""
+  text = get(ini_file, section, 'phase', str) if check_section(ini_file, section) else None
+  return (text.split(';')[0].strip() or None) if text is not None else None
+
+
 def CP_ice_solidification(ini_file, name, imat, nmat):
   """Whether ICE runs the solidification of material imat (from 0) of nmat of the phase `name`, as [ICE-Physics] of
   this file says: 'on', 'off', or None when the file does not configure ICE for this phase."""
   if not check_section(ini_file, 'ICE-Physics'):
     return None
-  phase = get(ini_file, 'ICE-Parameters', 'phase', str) if check_section(ini_file, 'ICE-Parameters') else None
-  if phase is not None and phase.split(';')[0].strip() not in ('', name):
+  if CP_solver_phase(ini_file, 'ICE-Parameters') not in (None, name):
     return None
   text = get(ini_file, 'ICE-Physics', 'solidification', str)
   words = text.split(';')[0].split() if text is not None else ['off']

@@ -12,7 +12,6 @@
 | Parameter | Default | Allowed | Required | Description |
 |-----------|---------|---------|----------|-------------|
 | type | ideal-gas | ideal-gas,heavy-gas,condensed-dispersed,liquid-dispersed,solid-dispersed,solid,solid-bulk,real-fluid | no | Phase model selector for the current section. |
-| modeling |  | lagrangian,eulerian | no | Dispersed phase treatment the solver will use; written on line 1 of <name>phase.txt as modeling=<value>. |
 | name |  |  | no | Prefix for generated output files. |
 | Tmin | 1 | >0 | no | Minimum tabulation temperature [K] (integer; the tables have a 1 K step). |
 | Tmax | 5000 | >0 | no | Maximum tabulation temperature [K] (integer; the tables have a 1 K step). |
@@ -62,7 +61,7 @@
 | Parameter | Default | Allowed | Required | Description |
 |-----------|---------|---------|----------|-------------|
 | thermo | NASA9 | NASA7,NASA9,Burcat,custom | no | Source of the material thermodynamics: a database (NASA7, NASA9, Burcat; NASA9 when both thermo and cp are absent) supplies every material it holds; a material it lacks takes the constant cp and rho of the section, and h0 when other materials come from the database. custom takes every material from the CondensedMaterial substances of custom.py (cp, rho, k and optionally the enthalpy and p_sat as functions of T). With cp and no thermo every material is constant. SP-database is the former name of custom. |
-| material | ATLAS |  | no | Condensed-phase material names. |
+| material | A |  | no | Condensed-phase material names. |
 | groups | 1 |  | no | Group index per condensed material. |
 | h0 |  |  | no | Optional enthalpy at 298.15 K [J/kg], one per fixed-cp material; makes the Enthalpy column absolute (`h = cp*T + h0 - cp*298.15`, header Enthalpy_abs). |
 | psat-vapour |  |  | no | Vapour species of the thermo database (thermo = NASA9 or Burcat), one per material, none to skip one: adds the columns Psat [Pa], Lv [J/kg], Mv [kg/kmol] and Cpv [J/(kg K)] to <name>properties.dat, from the liquid/vapour pair: `p_sat = 1e5*exp(-(g_vap - g_liq)/(R*T))`, `Lv = (h_vap - h_liq)/Mv`, `Cpv = cp_vap/Mv` (dispersed phases only). |
@@ -91,7 +90,7 @@
 | T-ign |  |  | no | Ignition temperature [K] of the Beckstead model: the particle is inert below it. |
 | d-stop |  |  | no | Diameter [m] of the residue a burning drop leaves: below it the drop no longer burns and stays, inert (both models, ICE and IGLOO). Absent or 0: the drop burns out. |
 | d-burnout |  |  | no | Diameter [m] at which a burning drop without residue is removed and handed whole to the gas (ICE and IGLOO). Absent or 0: the bound built into the solvers, a drop mass of 1e-20 kg. |
-| d-gen |  |  | no | Diameter [m] of the generated drops a burning material makes, when its reaction makes a condensed product that is a material of an eulerian phase (the generated mass, born in that ICE family). Absent there: a warning, and the input of the solver must give it. GPB stops when it is given and nothing is generated. |
+| d-gen |  |  | no | Diameter [m] of the generated drops a burning material makes, when its reaction makes a condensed product that is a material, with a population, of the phase of ICE (the generated mass, born in that ICE family). Absent there: a warning, and the input of the solver must give it. GPB stops when it is given and nothing is generated. |
 | T-melt |  |  | no | Melting temperature [K] (solidification). Absent: that of a liquid (L) of the database. |
 | h-fus |  |  | no | Heat of fusion [J/kg] (solidification). Absent: that of a liquid (L) of the database, at its melting point. |
 | cp-solid |  |  | no | Specific heat of the solid [J/kg/K] (solidification). Absent: that of a liquid (L) of the database, at its melting point. |

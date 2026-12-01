@@ -236,7 +236,6 @@ THERMO_DATABASES = ["NASA7", "NASA9", "Burcat", "custom"]
 CONDENSED_THERMO = ["NASA7", "NASA9", "Burcat", "custom"]
 TRANSPORT_SOURCES = ["CEA", "cantera"]
 REAL_FLUID_THERMO = ["coolprop", "redlich-kwong", "peng-robinson", "custom", "constant"]
-MODELING = ["lagrangian", "eulerian"]
 
 BOOL_TRUE = ("true", "yes", "on", "1", "t")
 BOOL_FALSE = ("false", "no", "off", "0", "f")
@@ -579,6 +578,12 @@ class GPBDocument:
                     issues.append(("error", i, f"{tag}: Tmin is above Tmax"))
             except ValueError:
                 pass
+
+            if phase.has("modeling"):
+                issues.append(("warning", i, (
+                    f"{tag}: modeling is not used: each solver names its phase "
+                    f"in its own section ([ICE-Parameters] phase, "
+                    f"[IGLOO-General] phase). Remove it under All keys")))
 
             for key, value in phase.params.items():
                 allowed = allowed_values(key)
