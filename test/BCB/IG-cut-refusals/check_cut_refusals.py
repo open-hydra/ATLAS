@@ -29,6 +29,9 @@ IG-cut-known-answer), changed as each deck says.
                   take cell 4 as partner
   donor-partnered the same with H1 = [0, 0.6]: cell 4 is a donor of H1's ghost cells and the partner of cell 5 in the
                   cut by H2
+  phase-sets-off  BC-chimera = false, two phase sets: G, H solve gas, a pair at x = 5 solves air (G2 = [5, 6] x
+                  [0, 1]^2, 4^3 cells; H2 = [5.55, 6] x [0, 1]^2, 6 x 10 x 10 cells, its x-min face chimera-cut): every
+                  block is named by its deck number (H2 is block 4, the second block of air)
 Cut to the end:
   chimera-104     a block of another phase inside G, its faces declared chimera (records 104): legal beside the cut
   chain-apart     the chain with C from 1.9: the two overlaps in B lie three cells apart
@@ -36,6 +39,9 @@ Cut to the end:
                   X merge the two pairs
   one-owner-two   H = [0.6, 1.6] x [0, 1]^2 (cells 0.1) owns its overlaps with G1 = [0, 1]^3 and G2 = [1.2, 2.2] x
                   [0, 1]^2 (4^3 cells): PIECES merge the two pairs
+  coarse-facelets G = [0, 2] x [0, 1]^2 graded to cells of 0.004 around (1.026, 0.475, 0.475), H = [0.5, 1] x
+                  [0.25, 0.75]^2 (cells 0.05) owns the overlap and is 12.5 times coarser than G on 20 facelets of its
+                  x-max face: the WARNING prints the ratio in full (ru 8.9: the snap is 64 eps max|X|)
 Every deck cut to the end passes scripts/check-cut.py, its cut file is in the line orders of the format, and line 2
 gives the largest ru of the phase's pairs with its snap as the [LOG] lines print them.
 
@@ -76,6 +82,11 @@ def H(n=(5, 5, 5)):
     return box(H0, 0.1875, n)
 
 
+def grid(xs, ys, zs):
+    """nodes[k][j][i] of a box with these node planes"""
+    return [[[(x, y, z) for x in xs] for y in ys] for z in zs]
+
+
 def but(d, **kw):
     """faces d with some changed: but(EXT, f2='chimera-cut')"""
     out = dict(d)
@@ -100,6 +111,12 @@ def decks():
         return [X, box((0.0, 0.0, 0.0), 0.1, (round(x1 / 0.1), 10, 10)),
                 box((x2, 0.0, 0.0), ((2.0 - x2) / n2, 0.1, 0.1), (n2, 10, 10))]
     shared = E + 'block 1 is cut by blocks 2 and 3: cell (4, 1, 1) of block 1 is '
+    sets = [G(), H(), box((5.0, 0.0, 0.0), 0.25, (4, 4, 4)), box((5.55, 0.0, 0.0), (0.075, 0.1, 0.1), (6, 10, 10))]
+    sets_faces = {1: EXT, 2: CUT, 3: EXT, 4: but(EXT, f1='chimera-cut')}
+    sets_phases = dict(phases={'gas': GAS2, 'air': AIR}, block_phase={1: 'gas', 2: 'gas', 3: 'air', 4: 'air'})
+    off = ']) is declared chimera-cut, but BC-chimera = false: '
+    xs = [0.0, 0.25, 0.5, 0.75, 1.0] + [1.0 + 0.004 * i for i in range(1, 26)] + [1.25, 1.5, 1.75, 2.0]
+    ys = [0.0, 0.25, 0.465, 0.469, 0.473, 0.477, 0.481, 0.75, 1.0]
     refused = [
         ('mg-levels', [G(), H((4, 4, 4))], {1: EXT, 2: CUT}, dict(params={'MG-levels': 2}),
          [E + 'MG-levels = 2 in [ATLAS-Parameters]: a mesh with chimera-cut faces is written for one grid level '
@@ -160,6 +177,10 @@ def decks():
         ('donor-partnered', two_owners(0.6, 1.05), two_faces, {},
          [shared + 'a donor in the first pair and a partner in the second: two cut overlaps of one block must not '
           'share cells']),
+        ('phase-sets-off', sets, sets_faces, dict(params={'BC-chimera': 'false'}, **sets_phases),
+         ['[ERROR] block 2 face 1 ([chimera-cut' + off + '25 of its cells would be written 100, a code no solver reads',
+          '[ERROR] block 4 face 1 ([chimera-cut' + off + '100 of its cells would be written 100, a code no solver '
+          'reads']),
     ]
     cut = [
         ('chimera-104', [G(), H(), C], {1: EXT, 2: CUT, 3: {f: 'chimera' for f in range(1, 7)}},
@@ -170,6 +191,9 @@ def decks():
                            box((0.6, 0.0, 0.0), 0.1, (10, 10, 10))],
          {1: but(EXT, f2='chimera-cut'), 2: but(EXT, f1='chimera-cut'),
           3: but(EXT, f1='chimera-cut', f2='chimera-cut')}, {}, [(3, 1), (3, 2)]),
+        ('coarse-facelets', [grid(xs, ys, ys), box((0.5, 0.25, 0.25), 0.05, (10, 10, 10))], {1: EXT, 2: CUT},
+         dict(log=['[WARNING] chimera-cut: block 2 owns its overlap with block 1 but is coarser than block 1 on 20 '
+                   'of 600 cut facelets (h ratio up to 12.5000): second order is not guaranteed there']), [(2, 1)]),
     ]
     return refused, cut
 
@@ -205,6 +229,9 @@ def main(atlas):
         check(rc == 0, '%s: BCB exit %d' % (name, rc))
         if rc != 0:
             continue
+        lines = [ln.rstrip() for ln in log.split('\n')]
+        for want in opts.get('log', []):
+            check(want in lines, '%s: no line %r' % (name, want))
         out = os.path.join(d, 'fromATLAStoSolver')
         if name == 'chimera-104':
             recs = open(os.path.join(out, 'air-bc.txt')).read().split('\n')

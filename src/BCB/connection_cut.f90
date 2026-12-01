@@ -88,6 +88,19 @@ contains
     s = trim(adjustl(w))
   end function es92
 
+  ! a ratio of cell sizes: four decimals, F6.4 below 10 (as 0.7500), every digit from 10 on
+  function ratio4(x) result(s)
+    real(8), intent(in) :: x
+    character(len=:), allocatable :: s
+    character(len=40) :: w
+    if (abs(x) < 9.99995d0) then
+      write(w,'(F6.4)') x
+    else
+      write(w,'(F0.4)') x
+    endif
+    s = trim(adjustl(w))
+  end function ratio4
+
   function phase_names(b) result(s)
     type(BC_block), intent(in) :: b
     character(len=600) :: s
@@ -318,16 +331,17 @@ contains
     ! two lines per pair, and the warnings
     do p = 1, size(pairs)
       associate (q => pairs(p))
-        write(*,'(A,I0,A,I0,A,F6.4,A,I0,A,I0,A,I0,A,I0,A)') '[LOG] chimera-cut: block ', q%H, &
-          ' owns its overlap with block ', q%G, ' (h ratio ', q%ratio, '): ', count(q%res%cls == 1), ' cut, ', &
-          count(q%res%cls == 2), ' retired cells, ', q%res%npc, ' pieces, ', q%res%ngroup, ' groups'
+        write(*,'(A,I0,A,I0,3A,I0,A,I0,A,I0,A,I0,A)') '[LOG] chimera-cut: block ', q%H, &
+          ' owns its overlap with block ', q%G, ' (h ratio ', ratio4(q%ratio), '): ', count(q%res%cls == 1), &
+          ' cut, ', count(q%res%cls == 2), ' retired cells, ', q%res%npc, ' pieces, ', q%res%ngroup, ' groups'
         write(*,'(A,I0,A,I0,5A)') '[LOG] chimera-cut: blocks ', q%H, ' and ', q%G, ': snap ', es92(q%res%snap), &
           ' m, ru ', es92(q%res%ru), ' (the factor of the round-off tolerances of the cut)'
-        if (q%ncoarse > 0) write(*,'(A,I0,A,I0,A,I0,A,I0,A,I0,A,F6.4,A)') '[WARNING] chimera-cut: block ', q%H, &
+        if (q%ncoarse > 0) write(*,'(A,I0,A,I0,A,I0,A,I0,A,I0,3A)') '[WARNING] chimera-cut: block ', q%H, &
           ' owns its overlap with block ', q%G, ' but is coarser than block ', q%G, ' on ', q%ncoarse, ' of ', &
-          q%n105, ' cut facelets (h ratio up to ', q%rmax, '): second order is not guaranteed there'
-        if (q%ratio < 0.625d0) write(*,'(A,I0,A,I0,A,F6.4,A)') '[WARNING] chimera-cut: block ', q%H, &
-          ' is finer than block ', q%G, ' by a ratio ', q%ratio, ' at the cut: ratios below 0.625 were not verified'
+          q%n105, ' cut facelets (h ratio up to ', ratio4(q%rmax), '): second order is not guaranteed there'
+        if (q%ratio < 0.625d0) write(*,'(A,I0,A,I0,3A)') '[WARNING] chimera-cut: block ', q%H, &
+          ' is finer than block ', q%G, ' by a ratio ', ratio4(q%ratio), &
+          ' at the cut: ratios below 0.625 were not verified'
       end associate
     enddo
     ! group ids over the mesh, records and donors
@@ -454,7 +468,13 @@ contains
             enddo
           enddo
           if (ncnt == 0) cycle
-          if (typ == 101 .or. typ == 103 .or. typ == 104 .or. typ == 201) then
+          if (typ == 100) then
+            ! a connection or chimera facelet the searches left without a partner or donors
+            write(t,'(A,I0,A,I0,A,I0,3A,I0,A)') '[ERROR] chimera-cut: block ', xb, ' face ', f, ': ', ncnt, &
+              ' facelets declared ', trim(blk(xb)%face(f)%bc%name), ' found no partner or donor (BC 100) and lie '// &
+              'strictly inside block ', yb, ': a face inside the other block of a cut-overlap pair is declared '// &
+              'chimera-cut'
+          elseif (typ == 101 .or. typ == 103 .or. typ == 104 .or. typ == 201) then
             write(t,'(A,I0,A,I0,A,I0,A,I0,A,I0,A)') '[ERROR] chimera-cut: block ', xb, ' face ', f, ': ', ncnt, &
               ' facelets of the connection type ', typ, ' lie strictly inside block ', yb, ': neither block of a '// &
               'cut-overlap pair may have a connection or periodic face inside the other (an owner made of '// &

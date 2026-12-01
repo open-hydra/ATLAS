@@ -325,13 +325,14 @@ contains
           enddo
         enddo
         if (nbad > 0) then
+          ! the block by its number in the deck (b), as the cut-overlap driver names it
           if (.not. chimeraon) then
-            write(*,'(*(g0))') '[ERROR] block ', blocks(b)%id, ' face ', f, &
+            write(*,'(*(g0))') '[ERROR] block ', b, ' face ', f, &
               ' ([', trim(face%bc%name), ']) is declared chimera-cut, but BC-chimera = false: ', nbad, &
               ' of its cells would be written 100, a code no solver reads'
             write(*,'(A)') '        set BC-chimera = true in [ATLAS-Parameters], or give the face another type'
           else
-            write(*,'(*(g0))') '[ERROR] block ', blocks(b)%id, ' face ', f, &
+            write(*,'(*(g0))') '[ERROR] block ', b, ' face ', f, &
               ' ([', trim(face%bc%name), ']) is declared chimera-cut, but the mesh has no other block: ', nbad, &
               ' of its cells would be written 100, a code no solver reads'
           endif
