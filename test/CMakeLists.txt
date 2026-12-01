@@ -1928,7 +1928,8 @@ set_tests_properties(ghost-nodes PROPERTIES
 # in a cube, a face shared by two cells covered once, a cell cut 1e-6 of its size from a face, a one-cell wedge cut
 # by another, the tie rule of a shared plane, a triangle on a face between two cells, flat tetrahedra, left-handed
 # cells, a re-entrant cell, the first moment of a covered volume, the centroid and volume of four cells and of a
-# flat one. Each rule left out is shown to change a result.
+# flat one, a triangle that touches tetrahedra of a cell only along an edge. Each rule left out is shown to change a
+# result.
 add_executable(cut_clip_check common/cut_clip_check.f90 ${CMAKE_SOURCE_DIR}/src/common/geometry_intersection.f90)
 target_link_libraries(cut_clip_check PRIVATE ORION)
 if(USE_OPENMP)
