@@ -316,7 +316,7 @@ contains
                         'T', 'Force standard connection matching when chimera is off.', &
                         '', .false.)
       call registry%add('ATLAS-Parameters', 'BC-chimera', cfg%bc_chimera, 'F', &
-                        'Enable the overset search on the faces declared chimera. '// &
+                        'Enable the overset search on the faces declared chimera or chimera-cut. '// &
                         'Faces declared connection keep the standard matching.', &
                         '', .false.)
       call registry%add('ATLAS-Parameters', 'BC-force-chimera', cfg%bc_force_chimera, 'F', &

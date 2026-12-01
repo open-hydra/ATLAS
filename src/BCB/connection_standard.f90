@@ -562,7 +562,7 @@ contains
 
 
   subroutine find_connect(blk,force_connect,skip_chimera)
-    use bc_names_mod, only: MARKER_CONN, MARKER_Chim
+    use bc_names_mod, only: MARKER_CONN, MARKER_Chim, MARKER_ChimCut
     implicit none
     type(BC_block), intent(inout) :: blk(:)
     logical, intent(in) :: force_connect
@@ -645,7 +645,8 @@ contains
             adj(i) = this%bc%adj_assigned
             declared(i) = trim(this%bc%definition)==trim(MARKER_CONN)
             usable(i) = (def(i)==100 .or. force_connect) .and. &
-                        .not.(no_chimera .and. trim(this%bc%definition)==trim(MARKER_Chim))
+                        .not.(no_chimera .and. trim(this%bc%definition)==trim(MARKER_Chim)) .and. &
+                        trim(this%bc%definition)/=trim(MARKER_ChimCut)
             x(i) = this%c(1)
             y(i) = this%c(2)
             z(i) = this%c(3)

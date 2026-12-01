@@ -257,7 +257,7 @@ contains
   !> type; the ones without donors simply keep their own BC.
   logical function is_chimera_face(block, br, fr, ir, jr, kr, force)
     use bc_block_mod, only: BC_block
-    use bc_names_mod, only: MARKER_Chim, MARKER_CONN
+    use bc_names_mod, only: MARKER_Chim, MARKER_CONN, MARKER_ChimCut
     use grid_mod,     only: ijk2mn
     implicit none
     type(BC_block), intent(in) :: block(:)
@@ -272,6 +272,8 @@ contains
     if (n<1 .or. n>block(br)%face(fr)%Nn) return
     associate (bc => block(br)%face(fr)%center(m,n)%bc)
       if (bc%adj_assigned) return
+      ! a chimera-cut face belongs to the cut driver, whatever BC-force-chimera says
+      if (trim(bc%definition)==trim(MARKER_ChimCut)) return
       is_chimera_face = force .or. &
                         trim(bc%definition)==trim(MARKER_Chim) .or. &
                         trim(bc%definition)==trim(MARKER_CONN)
@@ -647,7 +649,7 @@ contains
   !> on which MOSE applies no boundary flux.
   subroutine CompleteReceivers(block,gp0)
     use bc_block_mod, only: BC_block
-    use bc_names_mod, only: MARKER_Chim, MARKER_CONN
+    use bc_names_mod, only: MARKER_Chim, MARKER_CONN, MARKER_ChimCut
     use grid_mod,     only: mesh_cfg, fmn2ijk
     implicit none
     type(BC_block), intent(inout) :: block(:)
@@ -688,7 +690,8 @@ contains
                 block(br)%face(fr)%center(m,n)%bc%gp_id = gp0(br,fr)%id(m,n)
               endif
             endif
-            if (block(br)%face(fr)%center(m,n)%bc%gp_id == 100) n100 = n100 + 1
+            if (block(br)%face(fr)%center(m,n)%bc%gp_id == 100 .and. &
+                trim(block(br)%face(fr)%center(m,n)%bc%definition) /= trim(MARKER_ChimCut)) n100 = n100 + 1
           enddo
         enddo
         if (none > 0) write(*,'(A,I0,A,I0,A,I0,A)') '[WARNING] chimera: block ', br, ' face ', fr, ': ', none, &

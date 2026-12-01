@@ -1,17 +1,17 @@
-# Block Connectivity — `connection` and `chimera`
+# Block Connectivity — `connection`, `chimera` and `chimera-cut`
 
-BCB couples blocks in two different ways. They are not interchangeable: they have
+BCB couples blocks in three different ways. They are not interchangeable: they have
 different mesh requirements, different accuracy, and different failure modes.
 This page describes how each is resolved, what the mesh must provide, and where
 the limits are.
 
-| | `connection` | `chimera` |
-|---|---|---|
-| Mesh requirement | interfaces conform: matching face centers | blocks overlap in space |
-| Coupling | one receiver facelet ↔ one donor cell | receiver ghost cell ↔ weighted set of donor cells |
-| Conservative | yes | no (interpolation) |
-| Cost | cheap (distance search) | overlap search over donor cells |
-| Output ID | `101` (`103` across phases) | `102` |
+| | `connection` | `chimera` | `chimera-cut` |
+|---|---|---|---|
+| Mesh requirement | interfaces conform: matching face centers | blocks overlap in space | blocks overlap in space |
+| Coupling | one receiver facelet ↔ one donor cell | receiver ghost cell ↔ weighted set of donor cells | the finer block's boundary cuts the other block's cells |
+| Conservative | yes | no (interpolation) | yes |
+| Cost | cheap (distance search) | overlap search over donor cells | clipping of the cells along the cut |
+| Output ID | `101` (`103` across phases) | `102` | `105`, `106` and `<prefix>cut.txt` |
 
 !!! tip "Prefer `connection` whenever the mesh allows it"
     If the two grids share the interface facelets, `connection` is exact,
@@ -93,6 +93,123 @@ failed on are handed to the overset search.
 
 ---
 
+## `chimera-cut`
+
+A conservative overset coupling: where two blocks overlap, the finer one **owns** the overlap and the other is
+**cut** along the owner's boundary. The cells of the cut block inside the owner are retired (solved nowhere), the
+cells its boundary crosses keep their open part, and every boundary facelet of the owner exchanges its flux with the
+cut cells it crosses, through **pieces**: the parts of the facelet inside each cut cell. Mass, momentum and energy
+leaving one block enter the other, to round-off.
+
+Enabled with `BC-chimera = true`. Declare `chimera-cut` on every face of a block that lies inside the other block of
+the pair, on whichever block it belongs to: a refined block inside a background declares its own faces, while the
+background's faces, outside the refined block, keep their physical types:
+
+```ini
+[ATLAS-Parameters]
+BC-chimera = true
+
+[BCB-Block1]          ; the background block: no face inside block 2
+face1 = wall_cold
+face2 = outlet
+...
+
+[BCB-Block2]          ; the refined block, inside block 1
+face1 = chimera-cut
+face2 = chimera-cut
+...
+```
+
+When the two blocks reach into each other (a refined block reaching beyond the background's boundary), the faces of
+both blocks that lie inside the other block are declared `chimera-cut`, the background's as well.
+
+A `chimera-cut` facelet is paired with the block its first ghost cell lies in. Of a pair, the **owner** is the block
+with the smaller mean cell size over its cells whose node mean lies inside the other block; the size of a cell is
+`V^(1/3)` on a 3-D mesh and `sqrt(V / t)` on a 2-D or wedge mesh, `t` the mean length of its four k-edges. Sizes
+within 1 % of each other give the overlap to the lower block number. BCB warns when the owner is coarser than the cut
+block on some of its facelets, and when it is finer by a ratio below 0.625:
+
+```
+[WARNING] chimera-cut: block H owns its overlap with block G but is coarser than block G on N of M cut facelets (h ratio up to X): second order is not guaranteed there
+[WARNING] chimera-cut: block H is finer than block G by a ratio R at the cut: ratios below 0.625 were not verified
+```
+
+and prints two lines per pair: `[LOG] chimera-cut: block H owns its overlap with block G (h ratio R): n cut, n
+retired cells, n pieces, n groups` and `[LOG] chimera-cut: blocks H and G: snap S m, ru U (the factor of the
+round-off tolerances of the cut)`.
+
+What BCB writes, besides the records of the other faces:
+
+- `105` on the owner's facelets: the donors of its two ghost layers are cells of the cut block that are not retired
+  (a merged pair of cells counts once, at its first cell in `(k, j, i)` order), with positive weights summing to 1;
+- `106` on the cut block's facelets: the donors are cells of the owner, interior or in its first ghost layer across
+  one face (never an edge or corner ghost cell), with trilinear weights summing to 1;
+- `<prefix>cut.txt` beside `<prefix>bc.txt`: the cut cells and their open volume and centroid, the faces of the cut
+  cells whose open part is not the whole face, the pieces, and the retired cells with their donors in the owner
+  (format in [Output Files](./output.md#the-cut-file)). A phase without a pair gets no `cut.txt`, and a stale one is
+  removed.
+
+How the overlap is cut:
+
+- Every cell is split into 24 tetrahedra (centroid, face centre, edge), and the owner's boundary triangles are
+  clipped by them. A point within the **snap** of a plane lies on it: `1e-12` of the smallest cell size of the pair,
+  or `64 eps` (`eps` the double-precision round-off, `2.2e-16`) of the largest coordinate of its nodes when that is
+  larger, as on cells smaller than `1.4e-2` of their distance from the origin. The round-off tolerances of the checks
+  of the cut grow by the same factor `ru` (the snap over `1e-12` of the smallest cell size), the closure up to
+  `5e-10 h^2`; the second `[LOG]` line of each pair gives its snap and `ru`, line 2 of `cut.txt` the largest `ru`
+  of the phase's pairs. A face of the owner lying
+  on a node plane of the cut block gives its pieces to the cell outside the owner.
+- A cell of the cut block is **retired** when its open fraction (open volume over volume) is `1e-13` or less and it
+  holds no piece, **cut** when it holds a piece or its open fraction is below `1 - 1e-12`, untouched otherwise.
+- A cut cell with less than half of its volume open is **merged** with one face neighbour that is not retired, has
+  at least half of its own volume open and is not merged yet: the one of the largest score (from the cell's open
+  centroid to the neighbour, along the sum of the cell's pieces), the first of `i-, i+, j-, j+, k-, k+` among scores
+  within `1e-9` of each other. A fraction within `1e-12` of one half counts as one half: a face of the owner on a
+  mid-plane of the cut block's cells gives the same groups whatever the round-off. A solver reading `cut.txt`
+  recomputes the fractions from the written volumes and accepts an unmerged cut cell down to `0.5 - 1e-9`.
+- The position an uncut cell stands for, in every weight and in `cut.txt`, is its **24-tetrahedron centroid**: with
+  `c` the mean of its 8 nodes, `m_f` the mean of the 4 nodes of face `f` and `(q_e, q_e+1)` the edges of that face,
+  `v = (m_f - c) . ((q_e - c) x (q_e+1 - c)) / 6` and `x = (c + m_f + q_e + q_e+1) / 4` for each of the 24
+  tetrahedra; the centroid is `sum(v x) / sum(v)` and `sum(v)` the cell volume. It is the node mean on a
+  parallelepiped, not on a sheared, wedge or twisted cell. Four cells pin it (to `2e-13 h`):
+
+  | Cell (corner `abc` = node `(i-1+a, j-1+b, k-1+c)`) | Centroid | Volume |
+  |---|---|---|
+  | cube, corner at `(a, b, c)` | `(0.5, 0.5, 0.5)` | `1` |
+  | sheared, corner at `(1 if a = 1 else b/2 + c/4, b, c)` | `(2/3, 13/30, 7/15)` | `5/8` |
+  | wedge, corner at `(a, (1+b) C, (2c-1)(1+b) S)`, `C`, `S` = cos, sin 2.5 deg | `(0.5, 14/9 C, 0)` | `3 C S` |
+  | cube with corner `111` at `(1, 1, 1.5)` | `(14/27, 14/27, 491/864)` | `9/8` |
+
+Faces inside the overlap: a physical boundary may lie in the overlap only where **both** blocks end on it (the same
+wall, inlet, outlet, symmetry or axis): there the cut block's facelets of cut cells keep their open part and their BC.
+A physical face of one block strictly inside the other (a body inside the overlap), or a connection or periodic face
+of one block inside the other (an owner made of connected blocks), stops BCB.
+
+BCB stops, naming the block, face or cell, when:
+
+- `MG-levels` is above 1 (a cut-overlap mesh has one grid level), or the mesh is 1-D;
+- a `chimera-cut` face is declared with `BC-chimera = false`, or on a mesh of one block;
+- a `chimera-cut` facelet lies in no other block, or in two (three blocks joined by `chimera-cut` must not overlap at
+  one point), or the two blocks of a pair do not solve the same phases;
+- a record `102` would be written in a phase holding a pair (one overset coupling per phase; a `104` toward another
+  phase is legal beside a cut);
+- the cut block lies wholly inside a finer owner (every cell would be retired);
+- a facelet of the cut block declared `chimera-cut` lies partly outside the owner, or one of the owner partly outside
+  the cut block (the part outside would carry no flux), the owner's ghost cells find no cut cell or active cell beyond
+  the cut (an overlap narrower than two owner cells), or the cut block's ghost cells or retired cells find no donor in
+  the owner;
+- a cut cell has less than half of its volume open and no neighbour free to merge with;
+- a block cut by two owners has a face between cells of both cuts, or a block cut by one block and owner of its
+  overlap with another uses the same cells in both (two cut overlaps of one block must not share cells);
+- a cell of a pair is flat or inverted: its signed volume (the sum over its 24 tetrahedra) is not above `1e-12` of
+  the cube of its node-box diagonal;
+- the cells of a pair are too small for their coordinates in double precision (`ru` above `1e6`);
+- a check on the cut itself fails (closure of a cut cell, its covered volume, the volume of the overlap).
+
+Limits of this version: one grid level (`MG-levels = 1`), and one process: a cut-overlap mesh must not be split by MDB.
+
+---
+
 ## Limitations
 
 !!! warning "Partially covered facelets are reported as if fully covered"
@@ -165,6 +282,9 @@ failed on are handed to the overset search.
 - After running BCB: no `[WARNING] chimera` line in its output (no `100` in
   `bc.txt`, no donor count of `0`), and the `chimera.log` closure at 1 for every
   receiver you care about, on every multigrid level.
+- Cut overlap? Make the overlapping block the finer one, give its boundary two of its own cells of the other block
+  beyond the cut, and let physical boundaries in the overlap be common to both blocks.
+  `scripts/check-cut.py <mesh.tec> <bc.txt> <cut.txt>` checks the written files against the mesh.
 
 ## Next
 

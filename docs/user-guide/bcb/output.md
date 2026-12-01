@@ -16,6 +16,8 @@ One file is produced per phase, and each Hydra solver reads the file of its phas
 - For named phases: `<phase_name>-bc.txt`, `<phase_name>-bc2.txt`, etc.
 
 The phase name prefix is added only when the phase has a non-empty name. For a single unnamed phase the file is simply `bc.txt`.
+A phase with a cut overlap (faces declared `chimera-cut`) also gets `<phase_name>-cut.txt` (`cut.txt` for an unnamed
+phase), level 1 only: see [The cut file](#the-cut-file).
 MOSE on its own reads `INPUT/bc.txt` (`INPUT/bc<n>.txt` on the coarse levels of a multigrid run) and puts no phase prefix
 before the name: the files of a named phase go into its `INPUT/` as `bc.txt`, `bc2.txt`, ... The programs that couple MOSE
 to other solvers give it the prefix of its phase: `INPUT/gas-bc.txt`.
@@ -150,6 +152,18 @@ as on a `103` record. Example (3-D, gas side, `ks = 1.0e-5`, 2 donors for layer 
        1       1       8       1  4.5533085554572433E-01
        ...
 ```
+
+### `105`, `106` — Cut overlap
+
+Written on the faces declared `chimera-cut` ([Block Connectivity](./connectivity.md#chimera-cut)): `105` on the
+facelets of the block that owns the overlap, `106` on the facelets of the block it cuts. Same record as `102`: a
+counts line `n1 n2` (`I8`), then `n1` donor lines for ghost layer 1 and `n2` for ghost layer 2, each `b i j k weight`
+(`4I8, ES24.16`), the weights of a layer summing to 1. The donors of a `105` ghost cell are cells of the cut block
+that are not retired, a merged pair of cells at its first cell in `(k, j, i)` order; those of a `106` ghost cell are
+cells of the owner, interior or in its first ghost layer across one face. A solver applies no boundary flux on a
+`105` or `106` facelet: the pieces of `cut.txt` carry it.
+
+---
 
 ### `201` — Periodic
 
@@ -387,6 +401,50 @@ Example (`id = 506`, pyrolysing ablator, the second table of `pyrolysis.dat`, `b
 !!! note "Unset species"
     Species not named by a `y<species>` key are written as `9.9999999999999995E-21`
     (the `1e-20` floor), not as exact zero.
+
+---
+
+## The cut file
+
+`<prefix>cut.txt`, beside `<prefix>bc.txt` with the same prefix, is written for a phase that holds a cut overlap
+(level 1 only); a phase without one gets none, and BCB removes a stale one. Text, one record per line, integers `I8`,
+reals `ES24.16`; `block` is the block number of the phase's `bc.txt`; `i j k` are interior cell indices (`k = 1` on
+2-D and wedge meshes); lengths in metres. Line 2 is one comment line, skipped by readers: the rule of the snap, and
+the largest factor `ru` of the round-off tolerances among the phase's pairs with its snap (BCB's `[LOG]` lines give
+those of every pair; see [Block Connectivity](./connectivity.md#chimera-cut)).
+
+```
+CUT       1                                       format version
+# ATLAS BCB cut-overlap, snap = max(1e-12 min(h_G, h_H), 64 eps max|X|) = ru 1e-12 min(h_G, h_H); largest ru 1.00E+00 (snap 1.88E-13 m)
+PAIRS   np        then np lines '(2I8,ES24.16,I8)': H G ratio n_owner_coarser
+CELLS   nc        then nc lines '(6I8,4ES24.16)':   block i j k class group V_open xc yc zc
+FACES   nf        then nf lines '(5I8,6ES24.16)':   block d i j k Sx Sy Sz xf yf zf
+PIECES  npc       then npc lines '(9I8,6ES24.16)':  Hb Hi Hj Hk Hf Gb Gi Gj Gk Sx Sy Sz xp yp zp
+RETIRED nr        then per retired cell '(5I8)':    block i j k nd
+                  and nd lines '(4I8,ES24.16)':      Hb Hi Hj Hk weight
+```
+
+- `PAIRS`, by `(H, G)`: the owner `H`, the cut block `G`, the mean ratio of cell sizes `h_H / h_G` over the owner's
+  `105` facelets, and how many of them have a ratio above 1.01.
+- `CELLS`, by `(block, k, j, i)`: class `1` (cut; `V_open` its open volume, `(xc, yc, zc)` its open centroid, or its
+  24-tetrahedron centroid when less than `1e-10` of it is open), class `2` (retired; `V_open = 0`, its 24-tetrahedron
+  centroid), and class `0` only for the partner of a group (its whole volume and its 24-tetrahedron centroid).
+  `group` is 0 for a cell not merged, else the id of its pair of cells, unique over the mesh and the same in every
+  phase file. A group is one cut cell with less than half of its volume open and one face neighbour with at least
+  half of it open (a fraction within `1e-12` of one half counts as one half).
+- `FACES`, by `(block, d, k, j, i)`: the faces of the cut cells whose open part is not the whole face, and every face
+  between a cut or untouched cell and a retired one. `d` = 1, 2, 3 is the direction; the face lies between cells
+  `n` and `n+1` along `d`, `n` the index written (0 and `N_d` are the block's boundary faces). `(Sx, Sy, Sz)` is the
+  open area vector, along increasing `d` (zero: closed); `(xf, yf, zf)` the centroid of the open part, the face's node
+  mean when closed.
+- `PIECES`, in the order of the owner's `105` records, then `(G block, k, j, i)`: one line per (owner facelet, cut
+  cell): the owner's cell behind the facelet and its face number, the cut cell, the area vector of the piece (out of
+  the owner, into the cut cell's open part) and its centroid. For every cut cell the open face vectors (outward)
+  minus its pieces close to `1e-11 h^2`.
+- `RETIRED`, by `(block, k, j, i)`: the donors of each retired cell in the owner, trilinear weights in `[0, 1]`
+  summing to 1.
+
+`scripts/check-cut.py <mesh.tec> <bc.txt> <cut.txt>` re-checks a phase's files against the mesh.
 
 ---
 

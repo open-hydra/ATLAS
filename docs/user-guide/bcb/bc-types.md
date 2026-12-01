@@ -13,6 +13,7 @@ This page covers the full BC roster with reference tables and INI syntax for eve
 | `extrapolation` | no | Extrapolation boundary. |
 | `connection` | no | Standard block-to-block connection marker; always resolved by face-center matching, also when `BC-chimera` is on. |
 | `chimera` | no | Overset/chimera marker; interpolation info written in chimera payload. Only these faces are searched when `BC-chimera` is on; with `BC-chimera = false`, a `chimera` face whose cells match no cell of another block stops BCB. |
+| `chimera-cut` | no | Conservative overset (cut overlap): the finer block of a pair owns the overlap and cuts the other; written `105`/`106` with the file `<prefix>cut.txt`. Needs `BC-chimera = true`. See [Block Connectivity](./connectivity.md#chimera-cut). |
 | `symmetry` | no | Symmetry boundary. |
 | `periodic` | yes | Requires periodic setup keys (for example `faces`, optionally `blocks`). |
 | `wall` | yes | Wall model depends on phase and provided keys. |
@@ -25,7 +26,7 @@ This page covers the full BC roster with reference tables and INI syntax for eve
 | Category | BC names |
 |---|---|
 | Basic / geometric | `null`, `axisymmetric`, `extrapolation`, `symmetry` |
-| Connectivity | `connection`, `chimera`, `periodic` |
+| Connectivity | `connection`, `chimera`, `chimera-cut`, `periodic` |
 | Flow / thermal | `wall`, `inlet`, `outlet` |
 | Special | `manifold`, `gsi` |
 
@@ -54,7 +55,7 @@ Output IDs are the numbers written into the BC file; see
 
 ### Keyword BCs
 
-`null`, `axisymmetric`, `extrapolation`, `symmetry`, `connection` and `chimera`
+`null`, `axisymmetric`, `extrapolation`, `symmetry`, `connection`, `chimera` and `chimera-cut`
 take **no input section**. Assign them directly to a face:
 
 ```ini
@@ -73,6 +74,7 @@ face4 = wall_hot        ; a named section, defined below
 | `extrapolation` | `400` | No payload. |
 | `connection` | `101` / `103` | Resolved by face-centre matching during the connection pass. |
 | `chimera` | `102` / `104` | Resolved by the overset donor search. |
+| `chimera-cut` | `105` / `106` | Resolved by the cut of the overlap: `105` on the facelets of the block that owns it, `106` on those of the block it cuts. |
 
 `connection` and `chimera` carry no parameters but do constrain the mesh — read
 [Block Connectivity](./connectivity.md) before using either. The one optional key is `ks` (or `ks-file`) in a

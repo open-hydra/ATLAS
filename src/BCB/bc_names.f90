@@ -1,7 +1,7 @@
 module bc_names_mod
   implicit none
 
-  integer, parameter :: MARKER_NUM = 12
+  integer, parameter :: MARKER_NUM = 13
 
   character(len=20), parameter :: MARKER_NULL     = 'null'
   character(len=20), parameter :: MARKER_AXIS     = 'axisymmetric'
@@ -15,6 +15,7 @@ module bc_names_mod
   character(len=20), parameter :: MARKER_OUTLET   = 'outlet'
   character(len=20), parameter :: MARKER_MANIFOLD = 'manifold'
   character(len=20), parameter :: MARKER_GSI      = 'gsi'
+  character(len=20), parameter :: MARKER_ChimCut  = 'chimera-cut'
 
   logical, parameter :: bc_with_input(MARKER_NUM) = [ &
     .false., & ! null
@@ -28,7 +29,8 @@ module bc_names_mod
     .true.,  & ! inlet
     .false., & ! outlet
     .true.,  & ! manifold
-    .true.   & ! gsi
+    .true.,  & ! gsi
+    .false.  & ! chimera-cut
   ]
 
   character(len=20), parameter :: MARKER_NAMES(MARKER_NUM) = [ &
@@ -43,7 +45,8 @@ module bc_names_mod
     MARKER_INLET, &
     MARKER_OUTLET, &
     MARKER_MANIFOLD, &
-    MARKER_GSI &
+    MARKER_GSI, &
+    MARKER_ChimCut &
   ]
 
 contains

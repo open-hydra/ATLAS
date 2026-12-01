@@ -7,6 +7,8 @@ All notable changes to ATLAS are listed here. The format follows
 
 ### Added
 
+- `chimera-cut`: a conservative overset coupling. The finer of two overlapping blocks cuts the other; BCB writes
+  `105`/`106` and `<prefix>cut.txt`. See [Block Connectivity](docs/user-guide/bcb/connectivity.md#chimera-cut).
 - `thermo = custom`: gas species, solids and liquids, and real fluids can be coded in Python, in `custom.py` of the
   case directory or of `database/thermo/`. See [Custom Substances](docs/databases/thermodynamics/custom.md).
 - GRI-Mech 3.0 (`reactions = gri30`) is listed in the mechanism catalog. Cantera ships it; it is not a file of
