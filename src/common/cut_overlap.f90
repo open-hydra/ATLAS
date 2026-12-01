@@ -127,14 +127,20 @@ contains
     endif
   end function cell_size
 
-  ! Sign of the frame (i, j, k) of a block: +1 right-handed, -1 left-handed
+  ! Sign of the frame (i, j, k) of a block: +1 right-handed, -1 left-handed: the sign of the sum of the signed
+  ! 24-tetrahedron volumes of its interior cells (one flat or inverted cell does not turn it). Not the edges of the
+  ! corner cell read as node(0,0,0): with that constant subscript ifx 2023.1 at -O2 drops the lower-bound offset of the
+  ! first dimension and reads the ghost node (-2, 0, 0)
   real(8) function handedness(b)
     class(block_type), intent(in) :: b
-    real(8) :: e1(3), e2(3), e3(3)
-    e1 = b%node(1,0,0)%c(1:3) - b%node(0,0,0)%c(1:3)
-    e2 = b%node(0,1,0)%c(1:3) - b%node(0,0,0)%c(1:3)
-    e3 = b%node(0,0,1)%c(1:3) - b%node(0,0,0)%c(1:3)
-    handedness = sign(1.d0, dot_product(e1, cross_product(e2, e3)))
+    real(8) :: s, sv, vol, x(3)
+    integer :: i, j, k
+    s = 0.d0
+    do k = 1, b%dim(3); do j = 1, b%dim(2); do i = 1, b%dim(1)
+      call hexCentroid24(cell_nodes(b, i, j, k), vol, x, sv)
+      s = s + sv
+    enddo; enddo; enddo
+    handedness = sign(1.d0, s)
   end function handedness
 
   ! Nodes of the face at node index nf along d of the cell column (i, j, k) (the two other indices are cells), as a

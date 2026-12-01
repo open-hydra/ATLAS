@@ -26,9 +26,9 @@ program cut_geometry_check
   end type map_t
 
   integer :: nfail = 0
-  ! the node plane i = taper_i of the next block built shrunk in y and z about (0.5, 0.5) by taper_f (none when < 0)
+  ! the node plane i = taper_i of the next block built shrunk in y and z about taper_c by taper_f (none when < 0)
   integer :: taper_i = -1
-  real(8) :: taper_f = 1.d0
+  real(8) :: taper_f(2) = 1.d0, taper_c(2) = 0.5d0
   ! a node plane i = warp_i of the next block built moved to x = warp_x (none when warp_i < 0)
   integer :: warp_i = -1
   real(8) :: warp_x = 0.d0
@@ -55,6 +55,7 @@ program cut_geometry_check
   call inverse_at_large_coordinates()
   call owner_of_a_thin_overlap()
   call owner_by_node_mean()
+  call frame_of_a_tapered_block()
   call flat_and_inverted_cells()
 
   if (nfail > 0) then
@@ -135,7 +136,7 @@ contains
     enddo; enddo; enddo
     do k = 0, n(3); do j = 0, n(2); do i = 0, n(1)
       b%node(i,j,k)%c(1:3) = map_point(mp, dble(i)/dble(n(1)), dble(j)/dble(n(2)), dble(k)/dble(n(3)))
-      if (i == taper_i) b%node(i,j,k)%c(2:3) = 0.5d0 + taper_f*(b%node(i,j,k)%c(2:3) - 0.5d0)
+      if (i == taper_i) b%node(i,j,k)%c(2:3) = taper_c + taper_f*(b%node(i,j,k)%c(2:3) - taper_c)
       if (i == warp_i) b%node(i,j,k)%c(1) = warp_x
     enddo; enddo; enddo
     call b%build_geometry()
@@ -686,5 +687,45 @@ contains
     call check(abs(hA - blk(1)%vol(1,1,1)**(1.d0/3.d0)) <= 1.d-15, &
       'owner by the node mean: the cell whose node mean lies in B not measured')
   end subroutine owner_by_node_mean
+
+  ! ------------------------------------------------------------------------------------ frame of a tapered block
+
+  ! G = [0, 2]^2 x [0, 1] of 2 x 2 x 1 cells, its node plane i = 0 shrunk in y about 1.5 by 0.5 (a right-handed block
+  ! whose ghost nodes at i = -2 are turned over); H = [1.2, 2]^2 x [0, 1] cuts the cell (2, 2, 1) to 0.36. G is cut
+  ! as a right-handed block: no cell refused, the open volume 0.36 and the pieces' normal (-0.8, -0.8, 0)
+  subroutine frame_of_a_tapered_block()
+    type(block_type) :: blk(2)
+    type(cut_face_mask_t) :: m105(6), m106(6)
+    type(cut_result_t) :: res
+    call tapered_pair(blk, m105, m106)
+    call cut_pair(blk, 2, 1, m105, m106, 1.d-13, res)
+    write(*,'(A,I0,A,ES23.16,A,3F8.4)') '  frame of a tapered block: code ', res%ierr, ', open volume of (2, 2, 1) ', &
+      merge(res%vopen(2,2,1), -1.d0, res%ierr == 0), ', piece normal', merge(res%psum(:,2,2,1), [0.d0, 0.d0, 0.d0], &
+      res%ierr == 0)
+    call check(res%ierr == 0, 'frame of a tapered block: cut_pair stopped: '//trim(res%msg))
+    if (res%ierr /= 0) return
+    call check(abs(res%vopen(2,2,1) - 0.36d0) <= 2.3d-13 .and. norm(res%psum(:,2,2,1) - [-0.8d0, -0.8d0, 0.d0]) <= &
+      1.d-13, 'frame of a tapered block: open volume or piece normal of (2, 2, 1)')
+  end subroutine frame_of_a_tapered_block
+
+  ! The tapered pair: G = [0, 2]^2 x [0, 1] (2 x 2 x 1 cells) with the node plane i = 0 shrunk in y about 1.5 by 0.5,
+  ! H = [1.2, 2]^2 x [0, 1] (4 x 4 x 1 cells), its faces i- and j- on the cut
+  subroutine tapered_pair(blk, m105, m106)
+    type(block_type), intent(out) :: blk(2)
+    type(cut_face_mask_t), intent(out) :: m105(6), m106(6)
+    mesh_cfg%meshType = 3
+    mesh_cfg%gc = [2, 2, 2]
+    mesh_cfg%delthe = 0.d0
+    taper_i = 0
+    taper_f = [0.5d0, 1.d0]
+    taper_c = [1.5d0, 0.5d0]
+    call make_block(blk(1), [2, 2, 1], box_map([0.d0, 0.d0, 0.d0], [2.d0, 2.d0, 1.d0]))
+    taper_i = -1
+    taper_f = 1.d0
+    taper_c = 0.5d0
+    call make_block(blk(2), [4, 4, 1], box_map([1.2d0, 1.2d0, 0.d0], [0.8d0, 0.8d0, 1.d0]))
+    call masks(blk(2)%dim, [.true., .false., .true., .false., .false., .false.], m105)
+    call masks(blk(1)%dim, [.false., .false., .false., .false., .false., .false.], m106)
+  end subroutine tapered_pair
 
 end program cut_geometry_check
