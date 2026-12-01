@@ -29,6 +29,17 @@ IG-cut-known-answer), changed as each deck says.
                   take cell 4 as partner
   donor-partnered the same with H1 = [0, 0.6]: cell 4 is a donor of H1's ghost cells and the partner of cell 5 in the
                   cut by H2
+  owner-across    G = [0, 2] x [0, 1]^2 (8 x 4 x 4 cells), H = [0.5, 1.5] x [0.3, 1.65] x [0, 1] (cells 0.2, 0.15,
+                  0.2): H's x faces chimera-cut up to y = 1.05, their last row across G's boundary y = 1; G's y-max
+                  face chimera-cut inside H
+  one-d           G = [0, 2] and H = [0.55, 1.05] of one cell across: a 1-D mesh
+  no-partner      G one cell [0, 1] x [0, 0.5]^2 cut to 0.3 by H = [0.3, 1] x [0, 1]^2: no neighbour to merge with
+  short-owner     G = [0, 1]^3 (4^3 cells), its x-max face chimera-cut inside H = [0.6, 1.2] x [0, 1]^2 (cells 0.1):
+                  H ends less than two cells of G beyond that face
+  cut-in-two      X cut by H1 = [0, 0.6] and H2 = [0.7, 2]: cell 3 of X cut by both
+  wall-cut-side   G = [0, 1.5] x [0, 1]^2 with its x-max face a wall inside H = [0.9, 1.9] x [0, 1]^2
+  periodic-inside H's y faces a periodic pair, inside G
+  connection-103  H's z-max face connected to a block of another phase on top of it, inside G (records 103)
   phase-sets-off  BC-chimera = false, two phase sets: G, H solve gas, a pair at x = 5 solves air (G2 = [5, 6] x
                   [0, 1]^2, 4^3 cells; H2 = [5.55, 6] x [0, 1]^2, 6 x 10 x 10 cells, its x-min face chimera-cut): every
                   block is named by its deck number (H2 is block 4, the second block of air)
@@ -39,6 +50,8 @@ Cut to the end:
                   X merge the two pairs
   one-owner-two   H = [0.6, 1.6] x [0, 1]^2 (cells 0.1) owns its overlaps with G1 = [0, 1]^3 and G2 = [1.2, 2.2] x
                   [0, 1]^2 (4^3 cells): PIECES merge the two pairs
+  phase-set-pairs G, H solve gas, G2 and H2 (phase-sets-off) air: two pairs in two phase files, air-cut.txt holding
+                  group ids above its CELLS count (ids are unique over the mesh)
   coarse-facelets G = [0, 2] x [0, 1]^2 graded to cells of 0.004 around (1.026, 0.475, 0.475), H = [0.5, 1] x
                   [0.25, 0.75]^2 (cells 0.05) owns the overlap and is 12.5 times coarser than G on 20 facelets of its
                   x-max face: the WARNING prints the ratio in full (ru 8.9: the snap is 64 eps max|X|)
@@ -115,6 +128,8 @@ def decks():
     sets_faces = {1: EXT, 2: CUT, 3: EXT, 4: but(EXT, f1='chimera-cut')}
     sets_phases = dict(phases={'gas': GAS2, 'air': AIR}, block_phase={1: 'gas', 2: 'gas', 3: 'air', 4: 'air'})
     off = ']) is declared chimera-cut, but BC-chimera = false: '
+    conn = 'neither block of a cut-overlap pair may have a connection or periodic face inside the other (an owner ' \
+        'made of connected blocks is not supported in this version)'
     xs = [0.0, 0.25, 0.5, 0.75, 1.0] + [1.0 + 0.004 * i for i in range(1, 26)] + [1.25, 1.5, 1.75, 2.0]
     ys = [0.0, 0.25, 0.465, 0.469, 0.473, 0.477, 0.481, 0.75, 1.0]
     refused = [
@@ -177,6 +192,42 @@ def decks():
         ('donor-partnered', two_owners(0.6, 1.05), two_faces, {},
          [shared + 'a donor in the first pair and a partner in the second: two cut overlaps of one block must not '
           'share cells']),
+        ('owner-across', [box((0.0, 0.0, 0.0), 0.25, (8, 4, 4)), box((0.5, 0.3, 0.0), (0.2, 0.15, 0.2), (5, 9, 5))],
+         {1: but(EXT, f4='g4'), 2: but(EXT, f1='h1', f2='h1', f3='chimera-cut')},
+         dict(sections={'g4': {'direction': 'xz', 'range1': '0.0 0.5 0.0 1.0', 'patch1': 'extrapolation',
+                               'range2': '0.5 1.5 0.0 1.0', 'patch2': 'chimera-cut', 'range3': '1.5 2.0 0.0 1.0',
+                               'patch3': 'extrapolation'},
+                        'h1': {'direction': 'yz', 'range1': '0.3 1.05 0.0 1.0', 'patch1': 'chimera-cut',
+                               'range2': '1.05 1.65 0.0 1.0', 'patch2': 'extrapolation'}}),
+         [E + 'block 2 face 1: 5 facelets declared chimera-cut lie partly outside block 1: a face of the owner must '
+          'lie inside the block it cuts']),
+        ('one-d', [box((0.0, 0.0, 0.0), (0.25, 1.0, 1.0), (8, 1, 1)),
+                   box((0.55, 0.0, 0.0), (0.1, 1.0, 1.0), (5, 1, 1))],
+         {1: EXT, 2: but(EXT, f1='chimera-cut', f2='chimera-cut')}, {},
+         [E + 'block 2 face 1: a 1-D mesh has no cut-overlap']),
+        ('no-partner', [box((0.0, 0.0, 0.0), (1.0, 0.5, 0.5), (1, 2, 2)), box((0.3, 0.0, 0.0), 0.1, (7, 10, 10))],
+         {1: EXT, 2: but(EXT, f1='chimera-cut')}, {},
+         [E + 'block 1 cell (1, 1, 1): open fraction 0.3000, below 0.5 - 1e-12, and no face neighbour of open '
+          'fraction 0.5 - 1e-12 or more is free to merge with']),
+        ('short-owner', [box((0.0, 0.0, 0.0), 0.25, (4, 4, 4)), box((0.6, 0.0, 0.0), 0.1, (6, 10, 10))],
+         {1: but(EXT, f2='chimera-cut'), 2: but(EXT, f1='chimera-cut')}, {},
+         [E + 'block 1 face 2: 16 ghost cells have no donor in block 2 (block 2 extends less than two cells of block '
+          '1 beyond the face)']),
+        ('cut-in-two', two_owners(0.6, 0.7), two_faces, {},
+         [E + 'blocks 1, 2, 3 overlap at one point ( 6.2500000E-01,  1.2500000E-01,  1.2500000E-01): three-block '
+          'cut overlaps are not supported']),
+        ('wall-cut-side', [box((0.0, 0.0, 0.0), 0.25, (6, 4, 4)), box((0.9, 0.0, 0.0), 0.2, (5, 5, 5))],
+         {1: but(EXT, f2='adiabatic'), 2: but(EXT, f1='chimera-cut')}, {},
+         [E + 'block 1 face 2: 16 facelets of type 301 lie strictly inside block 2: in a cut-overlap pair a physical '
+          'boundary may lie in the overlap only where both blocks end on it (the same wall, inlet, outlet, symmetry '
+          'or axis)']),
+        ('periodic-inside', [G(), H()], {1: EXT, 2: but(CUT, f3='hper', f4='hper')},
+         dict(sections={'hper': {'type': 'periodic', 'faces': '3 4'}}),
+         [E + 'block 2 face 3: 25 facelets of the connection type 201 lie strictly inside block 1: ' + conn]),
+        ('connection-103', [G(), H(), box((H0[0], H0[1], H0[2] + 0.9375), 0.1875, (5, 5, 2))],
+         {1: EXT, 2: but(CUT, f6='connection'), 3: but(EXT, f5='connection')},
+         dict(phases=two, block_phase={1: 'gas', 2: 'gas', 3: 'air'}),
+         [E + 'block 2 face 6: 25 facelets of the connection type 103 lie strictly inside block 1: ' + conn]),
         ('phase-sets-off', sets, sets_faces, dict(params={'BC-chimera': 'false'}, **sets_phases),
          ['[ERROR] block 2 face 1 ([chimera-cut' + off + '25 of its cells would be written 100, a code no solver reads',
           '[ERROR] block 4 face 1 ([chimera-cut' + off + '100 of its cells would be written 100, a code no solver '
@@ -191,6 +242,7 @@ def decks():
                            box((0.6, 0.0, 0.0), 0.1, (10, 10, 10))],
          {1: but(EXT, f2='chimera-cut'), 2: but(EXT, f1='chimera-cut'),
           3: but(EXT, f1='chimera-cut', f2='chimera-cut')}, {}, [(3, 1), (3, 2)]),
+        ('phase-set-pairs', sets, sets_faces, sets_phases, [(2, 1), (4, 3)]),
         ('coarse-facelets', [grid(xs, ys, ys), box((0.5, 0.25, 0.25), 0.05, (10, 10, 10))], {1: EXT, 2: CUT},
          dict(log=['[WARNING] chimera-cut: block 2 owns its overlap with block 1 but is coarser than block 1 on 20 '
                    'of 600 cut facelets (h ratio up to 12.5000): second order is not guaranteed there']), [(2, 1)]),
@@ -233,7 +285,23 @@ def main(atlas):
         for want in opts.get('log', []):
             check(want in lines, '%s: no line %r' % (name, want))
         out = os.path.join(d, 'fromATLAStoSolver')
-        if name == 'chimera-104':
+        if name == 'phase-set-pairs':
+            gids = {}
+            for ph, zones, dp in (('gas', [1, 2], (2, 1)), ('air', [3, 4], (4, 3))):
+                c = cd.read_cut(os.path.join(out, ph + '-cut.txt'))
+                check([p[:2] for p in c.get('PAIRS', [])] == [['2', '1']], name + ': %s PAIRS %s' % (ph, c['PAIRS']))
+                gids[ph] = (max(int(t[5]) for t in c['CELLS']), len(c['CELLS']))
+                rc2, txt = cd.run_check(d, ph, zones=zones)
+                check(rc2 == 0, '%s: check-cut.py fails on %s:\n%s' % (name, ph, txt))
+                bad2 = cd.line2_problem(os.path.join(out, ph + '-cut.txt'), log, [dp])
+                check(not bad2, name + ': ' + bad2)
+                bad3 = cd.order_problems(d, ph)
+                check(not bad3, '%s: %s-cut.txt out of order in %s' % (name, ph, bad3))
+            check(gids['air'][0] > gids['air'][1], name + ': no group id of air-cut.txt above its CELLS count %s'
+                  % (gids['air'],))
+            print('  %-15s exit 0: gas and air one pair each; air-cut.txt group ids up to %d, %d CELLS lines'
+                  % (name, gids['air'][0], gids['air'][1]))
+        elif name == 'chimera-104':
             recs = open(os.path.join(out, 'air-bc.txt')).read().split('\n')
             n104 = sum(1 for ln in recs if len(ln.split()) == 6 and ln.split()[5] == '104')
             check(n104 > 0, name + ': no record 104 in air-bc.txt')
