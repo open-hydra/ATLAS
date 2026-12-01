@@ -87,8 +87,8 @@ def ensure_output_dir():
 # The products of a run are written into a temporary sibling directory and moved into OUTPATH only when every phase
 # of the deck succeeded; a refusal or a crash leaves nothing behind (the temporary directory is removed); files already
 # present in OUTPATH are never removed (a product of the same name is replaced), but for a file a phase of this run
-# retires: the models file of an earlier GPB, whose constants are now in the phase file. The temporary directory is a new one
-# for every run (.gpb-tmp-<random>): a directory left by a run killed from outside is never reused, so its files never
+# retires: the models and products files of an earlier GPB, which the phase file and the coupling file replace. The
+# temporary directory is a new one for every run (.gpb-tmp-<random>): a directory left by a run killed from outside is never reused, so its files never
 # reach OUTPATH.
 FINAL_OUTPATH = OUTPATH
 RETIRED = []

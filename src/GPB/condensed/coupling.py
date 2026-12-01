@@ -1,21 +1,23 @@
-"""Condensed material -> gas species, <name>products.txt of every dispersed phase (read by hydra-MI2 for the phase
-of ICE and for the phase of IGLOO). Run after every [GPB-Phase*] is built: it reads back the phase files of this run.
+"""What the mass a condensed material loses becomes: <name>coupling.txt of every dispersed phase, which hydra-MI2 alone
+reads, for the phase of ICE and for the phase of IGLOO. Run after every [GPB-Phase*] is built: it reads back the phase
+files of this run. The format is in docs/user-guide/gpb/output.md.
 
-One record per process GPB can resolve for a material; the coupler keeps the records of the processes the solver runs:
-  evaporation  the material's vapour (psat-vapour), energy word "latent"
+One reaction per process GPB can resolve for a material; the coupler keeps those of the processes the solver runs:
+  evaporation  the material becomes its vapour (psat-vapour)
   combustion   the reaction of particle-mechanism that consumes it and gives gas species, and at most one generated
-               mass: a material, with a population, of the phase that ICE solves, born in that ICE family (the
-               record ends with it). [ICE-Parameters] phase names that phase; when it is not given, it is the one
-               dispersed phase, other than that of [IGLOO-Parameters] phase, where the material has a population
+               mass: a material, with a population, of the phase that ICE solves, born in that ICE family. [ICE-
+               Parameters] phase names that phase; when it is not given, it is the one dispersed phase, other than that
+               of [IGLOO-Parameters] phase, where the material has a population. It also holds the oxidisers of the
+               burning rate and their weights
   carry        the reaction that consumes it and gives one condensed product, the material that carried= names on
                its line (the material the drop carries): the gas species it draws and frees, per kg of the
                material; its mass of product per kg of material is the yield= GPB adds to that line
   release      the reaction that consumes a carried material and gives gas species only (the carried mass handed to
                the gas); a carried material that is also a generated material needs none: it is born as generated
                mass whole
-The three reaction records carry the energy word "formation": the heat of reaction is in the formation enthalpies of
-the species, so every gas species of a reaction is a species of the gas phase. The models are chosen in the input of
-the solver, so a record that a model may miss is reported here, and hydra-MI2 stops without the ones it needs."""
+The heat of the last three is in the formation enthalpies of the species, so every gas species of a reaction is a
+species of the gas phase. The models are chosen in the input of the solver, so a reaction that a model may miss is
+reported here, and hydra-MI2 stops without the ones it needs."""
 import os
 import re
 import yaml
@@ -30,13 +32,22 @@ from .constants import CONDENSED_SUFFIX, composition, h_table, melting_point
 
 T_REF = 298.15
 TERM = re.compile(r'^\s*(?:(\d*\.?\d+(?:[eE][-+]?\d+)?)\s+)?(\S+)\s*$')   # '[coefficient ]species'
-BAD_CHARS = (',', '/')    # a name is one blank-separated token of the file, read by a Fortran list-directed read
+FORMAT = 1                # the format of the file, its first line
+PER_LINE = 10             # the gas species of a `species` line
+# The oxidisers of burning aluminium, each weight times its mole fraction: Beckstead, Combust. Explos. Shock Waves
+# 41(5):533 (2005)
+AL_OXIDISERS = {'O2': 1.0, 'H2O': 0.6, 'CO2': 0.22}
 ORDER = {'combustion': 0, 'carry': 1, 'release': 2}   # a molar mass a reaction fixes is known to the kinds after it
 
 
 def _phase_prefix(ini, section):
     name = get(ini, section, 'name', str)
     return name + '-' if name else ''
+
+
+def _phase_word(prefix):
+    """The name of a phase in the file, '-' when it has none (prefix: its output prefix, '-' for none)."""
+    return prefix[:-1] or '-'
 
 
 def _read_phase_file(path):
@@ -61,7 +72,7 @@ def _add_yields(path, yields):
         r = l.split()
         if r and r[0] in yields:
             k = next(i for i, t in enumerate(r) if t.startswith('carried='))
-            lines[n] = ' '.join(r[:k] + [f"yield={yields[r[0]]:.15g}"] + r[k:]) + '\n'
+            lines[n] = ' '.join(r[:k] + [f"yield={yields[r[0]]:.17g}"] + r[k:]) + '\n'
     with open(path, 'w') as f:
         f.writelines(lines)
 
@@ -152,12 +163,6 @@ def _resolve_vapour(material, pair, db, from_db):
     return None
 
 
-def _check_name(name, sec, pname):
-    if any(c in name for c in BAD_CHARS):
-        raise SystemExit(f"[ERROR] [{sec}] the name '{name}' holds ',' or '/': {pname}products.txt is read token by "
-                         "token and cannot carry it")
-
-
 def _gas_h_ref(path):
     """Enthalpy [J/kg] at 298.15 K of every species of the gas phase's thermo table (rows at integer kelvin)."""
     out, name, rows = {}, None, {}
@@ -185,6 +190,34 @@ def _parse_side(side, eq, where):
     return terms
 
 
+def _parse_oxidisers(given, eq, where):
+    """The oxidisers of a reaction, gas species -> weight, None when the file gives none."""
+    if given is None:
+        return None
+    if not isinstance(given, dict) or not given:
+        raise SystemExit(f"{where}: '{eq}': oxidisers is a list of 'species: weight', as oxidisers: {{O2: 1.0}}")
+    out = {}
+    for s, w in given.items():
+        if not isinstance(s, str):
+            raise SystemExit(f"{where}: '{eq}': oxidisers: YAML reads a species as {s!r}: write its name in quotes")
+        if isinstance(w, bool) or not isinstance(w, (int, float)) or not 0.0 < w < float('inf'):
+            raise SystemExit(f"{where}: '{eq}': the oxidiser {s} has the weight {w}: give a positive number")
+        out[s] = float(w)
+    return out
+
+
+def _oxidisers(given, fuel_comp, gas_W, where, gas_list, gas_section):
+    """The oxidisers of the burning rate, [(gas species, weight)]: the reaction file's, else for aluminium those of
+    AL_OXIDISERS that the gas has."""
+    if given is None:
+        return [(s, w) for s, w in AL_OXIDISERS.items() if s in gas_W] if fuel_comp == {'Al': 1.0} else []
+    for s in given:
+        if s not in gas_W:
+            raise SystemExit(f"{where}: the oxidiser {s} is not in the gas phase ({gas_list}): "
+                             f"add it to [{gas_section}] species")
+    return list(given.items())
+
+
 def load_particle_mechanism(stem, section):
     where = f"[ERROR] [{section}] particle-mechanism = {stem}"
     places = ((os.getcwd(), './'), (PARTICLE_MECH_DIR, 'database/particle-combustion/'))
@@ -206,7 +239,8 @@ def load_particle_mechanism(stem, section):
         if '<=>' in eq or '=>' not in eq:
             raise SystemExit(f"{where}: '{eq}': a particle reaction is irreversible, write '=>'")
         lhs, rhs = eq.split('=>')
-        reactions.append((eq, _parse_side(lhs, eq, where), _parse_side(rhs, eq, where)))
+        reactions.append((eq, _parse_side(lhs, eq, where), _parse_side(rhs, eq, where),
+                          _parse_oxidisers(r.get('oxidisers'), eq, where)))
     if not reactions:
         raise SystemExit(f"{where}: {label} holds no reaction")
     return data.get('name', stem), label, reactions
@@ -229,7 +263,7 @@ def _check_same_species(s, W_db, W_gas, thermo_file, where):
                          "phase file: the two names are not the same species")
 
 
-def write_products_maps(ini, phase_definitions):
+def write_coupling_files(ini, phase_definitions):
     gas = [p for p in phase_definitions if any(w in p.phase_type.lower() for w in ('ideal', 'heavy'))]
     dispersed = [p for p in phase_definitions if 'dispersed' in p.phase_type.lower()]
     if not dispersed:
@@ -277,12 +311,12 @@ def _write_one(ini, phase, gas_section, gprefix, gas_W, gens, fusion, homes, ice
     header, rows = _read_phase_file(config.OUTPATH + name + 'phase.txt')
     materials = [r[0] for r in rows]
     tokens = [dict(t.split('=', 1) for t in r[2:]) for r in rows]
-    for m in materials:
-        _check_name(m, sec, name)
     pairs = CP_read_psat_pairs(ini, sec, materials) or [None] * len(materials)
     h0 = CP_read_enthalpy_datum(ini, sec, len(materials))
     gas_list = ' '.join(gas_W)
-    records = {m: [] for m in materials}          # m -> [(process, energy, h298, [(sp, nu_mass, nu_mole)], comment, tail)]
+    # m -> [(process, h298 or None, [(gas species, kg/kg)], [(oxidiser, weight)], condensed product or None, comment)]
+    # the product: (material, kg/kg, its h298, the phase it is born in or None when the drop carries it)
+    records = {m: [] for m in materials}
 
     def from_db(m):
         return database and m in db
@@ -304,11 +338,10 @@ def _write_one(ini, phase, gas_section, gprefix, gas_W, gens, fusion, homes, ice
             msg = (f"{where}: its vapour {vap} is not a species of the gas phase ({gas_list}): "
                    f"add it to [{gas_section}] species")
             if pairs[i] is not None:               # a vapour the deck names: say why no record is written
-                print(' [WARNING]' + msg[7:] + ' (no evaporation record written)')
+                print(' [WARNING]' + msg[7:] + ' (no evaporation reaction written)')
             continue
-        _check_name(vap, sec, name)
         _check_same_species(vap, db[vap].molecular_weight, gas_W[vap], thermo_file, where)
-        records[m].append(('evaporation', 'latent', h298(i) or 0.0, [(vap, 1.0, 1.0)], f'{m} -> {vap}', ''))
+        records[m].append(('evaporation', None, [(vap, 1.0)], [], None, f'{m} -> {vap}'))
 
     # --- the reactions of the particle mechanism ----------------------------------------------------------------
     stem = CP_read_particle_mechanism(ini, sec)
@@ -316,7 +349,7 @@ def _write_one(ini, phase, gas_section, gprefix, gas_W, gens, fusion, homes, ice
     done = set()                                     # (material, kind) a reaction already gave
     carried_of = {m: t['carried'] for m, t in zip(materials, tokens) if 'carried' in t}
     yields = {}                                      # material -> kg of the material it carries formed per kg burnt
-    gen_of = {}                                    # material -> the generated mass its combustion record ends with
+    gen_of = {}                                    # material -> the generated mass its combustion makes
     if stem:
         mname, mpath, reactions = load_particle_mechanism(stem, sec)
         mech_label = f"{mname} ({mpath})"
@@ -333,7 +366,7 @@ def _write_one(ini, phase, gas_section, gprefix, gas_W, gens, fusion, homes, ice
             if s not in comp and cs is not None:
                 comp[s] = cs
         work = []
-        for eq, lhs, rhs in reactions:
+        for eq, lhs, rhs, oxid in reactions:
             where = f"[ERROR] [{sec}] particle-mechanism {mname}, '{eq}'"
             cond = [s for s in lhs if s in materials or CONDENSED_SUFFIX.search(s)]
             if len(cond) != 1:
@@ -373,8 +406,11 @@ def _write_one(ini, phase, gas_section, gprefix, gas_W, gens, fusion, homes, ice
                     raise SystemExit(f"{where}: a second reaction consumes {fuel}" +
                                      ("" if kind == 'combustion' else f" ({kind})"))
                 done.add((fuel, kind))
-                work.append((ORDER[kind], kind, fuel, made[0] if made else None, eq, lhs, rhs, where))
-        for _, kind, fuel, prod, eq, lhs, rhs, where in sorted(work, key=lambda t: t[0]):
+                work.append((ORDER[kind], kind, fuel, made[0] if made else None, eq, lhs, rhs, oxid, where))
+            if oxid and 'combustion' not in kinds:
+                raise SystemExit(f"{where}: oxidisers set the rate at which a material burns, and this is the "
+                                 f"{' and '.join(kinds)} reaction of {fuel}: give them with its combustion reaction")
+        for _, kind, fuel, prod, eq, lhs, rhs, oxid, where in sorted(work, key=lambda t: t[0]):
             net = {s: -nu for s, nu in lhs.items() if s != fuel}
             for s, nu in rhs.items():
                 if s != prod:
@@ -383,7 +419,6 @@ def _write_one(ini, phase, gas_section, gprefix, gas_W, gens, fusion, homes, ice
                 if s not in gas_W:
                     raise SystemExit(f"{where}: gas species {s} is not in the gas phase ({gas_list}): "
                                      f"add it to [{gas_section}] species")
-                _check_name(s, sec, name)
                 if s in db:
                     _check_same_species(s, db[s].molecular_weight, gas_W[s], thermo_file, where)
             # the molar mass of a constant-property material is the one the reaction's mass balance gives it
@@ -407,7 +442,7 @@ def _write_one(ini, phase, gas_section, gprefix, gas_W, gens, fusion, homes, ice
                 bare = ' '.join(s for s in everyone if s not in comp)
                 print(f" -- {bare}: no composition, the element balance of '{eq}' is not checked (its mass is)")
             nf, Wf = lhs[fuel], W[fuel]
-            terms = [(s, nu * W[s] / (nf * Wf), nu / nf) for s, nu in net.items() if nu != 0.0]
+            terms = [(s, nu * W[s] / (nf * Wf)) for s, nu in net.items() if nu != 0.0]
             nu_prod = rhs[prod] * W[prod] / (nf * Wf) if prod else 0.0
             total = sum(t[1] for t in terms) + nu_prod
             if abs(total - 1.0) > 1e-8:
@@ -423,18 +458,18 @@ def _write_one(ini, phase, gas_section, gprefix, gas_W, gens, fusion, homes, ice
                     raise SystemExit(f"{where}: {s} is a constant-property material without h0: a reaction needs its "
                                      "enthalpy at 298.15 K on the formation scale of the gas (h0, one value per "
                                      "material); the heat of reaction is the difference of these enthalpies")
-            if any(s not in db for s, _, _ in terms) and gas_h is None:
+            if any(s not in db for s, _ in terms) and gas_h is None:
                 gas_h = _gas_h_ref(config.OUTPATH + gprefix + 'thermo.dat')
-            Qr = hf - nu_prod * hp - sum(nm * (h_table(db[s], T_REF) if s in db else gas_h[s]) for s, nm, _ in terms)
+            Qr = hf - nu_prod * hp - sum(nm * (h_table(db[s], T_REF) if s in db else gas_h[s]) for s, nm in terms)
             print(f" -- {fuel}: '{eq}', heat of reaction {Qr/1e6:.4f} MJ/kg at {T_REF} K")
-            tail = f" {prod} {nu_prod:.10e} {hp:.10e}" if prod else ''
+            product = (prod, nu_prod, hp, gens[prod][0] if gen else None) if prod else None
             if gen:
                 _require_fusion(prod, fuel, fusion)
-                tail += f" {gens[prod][0]}"
                 gen_of[fuel] = prod
                 print(f" -- {prod}: the generated mass of {fuel}, born in the phase {gens[prod][0].rstrip('-') or '-'}"
                       + ("" if ice else ", which ICE must solve (no [ICE-Parameters] phase here)"))
-            records[fuel].append((kind, 'formation', hf, terms, eq, tail))
+            ox = _oxidisers(oxid, comp.get(fuel), gas_W, where, gas_list, gas_section) if kind == 'combustion' else []
+            records[fuel].append((kind, hf, terms, ox, product, eq))
             if kind == 'carry':
                 yields[fuel] = nu_prod
         # a carried material that is also a generated mass and that no reaction consumes: the carried mass, handed to
@@ -445,9 +480,8 @@ def _write_one(ini, phase, gas_section, gprefix, gas_W, gens, fusion, homes, ice
                 hs = gens[prod][2] if gens[prod][2] is not None else hp
                 if hp is None:
                     raise SystemExit(f"[ERROR] [{sec}] material {prod}: a constant-property carried material without h0")
-                records[prod].append(('release', 'formation', hp, [],
-                                      f'{prod} -> generated mass {prod} (the carried mass born as generated mass)',
-                                      f" {prod} {1.0:.10e} {hs:.10e} {gens[prod][0]}"))
+                records[prod].append(('release', hp, [], [], (prod, 1.0, hs, gens[prod][0]),
+                                      f'{prod} -> generated mass {prod} (the carried mass born as generated mass)'))
                 done.add((prod, 'release'))
 
     # --- what the models of the solver may need: they are chosen in its input, so GPB can only warn --------------
@@ -458,7 +492,7 @@ def _write_one(ini, phase, gas_section, gprefix, gas_W, gens, fusion, homes, ice
                    and (CP_is_list(ini, sec, k) or not any(kind == 'combustion' for _, kind in done))]
         if burning and (m, 'combustion') not in done:
             print(f" [WARNING] [{sec}] material {m}: {burning[0]} = {tok[burning[0]]} and no reaction consumes it: "
-                  "no combustion record is written, and hydra-MI2 stops if the material burns. Give "
+                  "no combustion reaction is written, and hydra-MI2 stops if the material burns. Give "
                   f"particle-mechanism = <stem>, the file of the reaction '{m} [+ gas species] => gas species'. Every "
                   f"gas species of it must be a species of the gas phase ({gas_list})")
         if m in gen_of and not _given(tok.get('d-gen')):
@@ -475,30 +509,39 @@ def _write_one(ini, phase, gas_section, gprefix, gas_W, gens, fusion, homes, ice
                          "(no condensed product that is a material of the phase of ICE with a population)")
 
     _add_yields(config.OUTPATH + name + 'phase.txt', yields)
-    path = config.OUTPATH + name + 'products.txt'
+    path = config.OUTPATH + name + 'coupling.txt'
+    species = list(gas_W)
     with open(path, 'w') as f:
-        f.write("# ATLAS GPB: condensed material -> gas species. Generated: edit the INI and run ATLAS GPB again.\n")
+        f.write("# ATLAS GPB: what the mass of a condensed material becomes, per kg of it, for hydra-MI2.\n")
+        f.write("# Generated: edit the INI and run ATLAS GPB again.\n")
         f.write(f"# particle-mechanism: {mech_label}\n")
-        f.write("# record: material <name> <none|evaporation|combustion|carry|release> <terms> <none|latent|formation> "
-                "<h298 [J/kg]>\n")
-        f.write("#         then <terms> lines: <gas species> <nu_mass [kg/kg material]> <nu_mole [mol/mol material]>\n")
-        f.write("#         a carry record ends with: <carried material> <kg of it per kg of material> <its h298 [J/kg]>\n")
-        f.write(f"gas {gprefix or '-'} {len(gas_W)}\n")
+        f.write(f"format {FORMAT}\n")
+        f.write(f"gas phase={_phase_word(gprefix)}\n")
+        for k in range(0, len(species), PER_LINE):
+            f.write(f"species {' '.join(species[k:k + PER_LINE])}\n")
         for m in materials:
-            if not records[m]:
-                f.write(f"material {m} none 0 none {0.0:.10e}\n")
-            for proc, energy, h, terms, comment, tail in records[m]:
-                f.write(f"# {comment}\n")
-                f.write(f"material {m} {proc} {len(terms)} {energy} {h:.10e}{tail}\n")
-                for s, nm, nmol in terms:
-                    f.write(f"  {s} {nm:.10e} {nmol:.10e}\n")
-    print(f" -- Material -> gas species written to {name}products.txt")
+            for proc, h, terms, ox, product, comment in records[m]:
+                f.write(f"\n# {comment}\n")
+                f.write(f"reaction {m} {proc}{'' if h is None else f' h298={h:.10e}'}\n")
+                for s, nm in terms:
+                    f.write(f"  gas {s} {nm:.10e}\n")
+                for s, w in ox:
+                    f.write(f"  oxidiser {s} {w:.10g}\n")
+                if product:
+                    prod, nm, hp, home = product
+                    if home is None:
+                        f.write(f"  carried {prod} {nm:.10e} h298={hp:.10e}\n")
+                    else:
+                        f.write(f"  generated {prod} {nm:.10e} h298={hp:.10e} phase={_phase_word(home)}\n")
+    print(f" -- What each material becomes written to {name}coupling.txt")
     for m in materials:
         if not records[m]:
-            print(f"    {m}: no record (inert)")
-        for proc, energy, _, terms, _, tail in records[m]:
-            kept = f"; condensed product {tail.split()[0]} {float(tail.split()[1]):+.5f}" if tail else ''
-            if len(tail.split()) == 4:
-                kept = (f"; generated mass {tail.split()[0]} {float(tail.split()[1]):+.5f}, "
-                        f"born in the phase {tail.split()[3]}")
-            print(f"    {m} [{proc}, {energy}]: " + ', '.join(f"{s} {nm:+.5f}" for s, nm, _ in terms) + kept)
+            print(f"    {m}: no reaction (inert)")
+        for proc, _, terms, ox, product, _ in records[m]:
+            text = [f"{s} {nm:+.5f}" for s, nm in terms]
+            if product:
+                prod, nm, _, home = product
+                text.append(f"{prod} {nm:+.5f}, " + ('carried by the drop' if home is None
+                                                     else f"born in the phase {_phase_word(home)}"))
+            print(f"    {m} [{proc}]: " + '; '.join(text)
+                  + (f" (oxidisers {', '.join(f'{w:g} {s}' for s, w in ox)})" if ox else ''))

@@ -15,6 +15,7 @@ def write_basics(type, name, mat_phases, groups, material_tokens=None):
     earlier GPB is removed when this run commits: the solvers refuse it."""
 
     retire_output(name + "models.txt")
+    retire_output(name + "products.txt")
 
     # Write the data to a free-format ASCII file
     filename = outpath + name + "phase.txt"

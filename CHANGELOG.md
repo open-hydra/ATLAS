@@ -32,9 +32,8 @@ All notable changes to ATLAS are listed here. The format follows
 - The documentation is built with Zensical (strict in CI), with a new home page and an INI Files page.
 - GPB, `[GPB-Pyrolysis<n>]`: the pyrolysis-gas tables of a charring ablator, `<phase>-pyrolysis.dat`, by
   `treatment = gas-only` (the default) or `strip`. See [Pyrolysis-Gas Tables](docs/user-guide/gpb/pyrolysis.md).
-- `<name>products.txt`: the gas species each dispersed material becomes per kg (evaporation, combustion, carry
-  and release records), written beside the phase file for hydra-MI2. Reactions: `particle-mechanism`, from the case
-  directory or `database/particle-combustion/`.
+- `<name>coupling.txt`, for hydra-MI2: what each dispersed material becomes, per kg, and the oxidisers of its burning
+  rate. Reactions: `particle-mechanism`. See [Output Files](docs/user-guide/gpb/output.md#prefixcouplingtxt).
 - The generated mass of a burning material: a condensed product of its reaction that is a material of the phase of ICE
   is born in that ICE family; `d-gen` gives its diameter. A generated mass whose table crosses its melting point (from the
   database's other phases of the substance) needs `solidification = on`, or a table that ends below it.

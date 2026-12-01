@@ -15,11 +15,12 @@ refuses() {
   said "$1" "$2"
   [ -z "$(ls _run/fromATLAStoSolver 2>/dev/null)" ] || fail "$1: GPB wrote products"
 }
-# born <phase> <lines> [sed program]: the combustion record of AL(L) ends with the prefix of the phase
+# born <phase> <lines> [sed program]: the oxide that the combustion of AL(L) generates is born in the phase
 born() {
   gpb "$2" "${3:-}" || { cat _run/gpb.log; fail "$2: GPB stopped"; }
-  awk -v p="$1-" '$1 == "material" && $2 == "AL(L)" && $3 == "combustion" && $NF == p {n++} END {exit n != 1}' \
-    _run/fromATLAStoSolver/partL-products.txt || { cat _run/fromATLAStoSolver/partL-products.txt; fail "$2: not born in $1"; }
+  awk -v p="phase=$1" '$1 == "reaction" {r = $2 " " $3} r == "AL(L) combustion" && $1 == "generated" && $NF == p {n++}
+    END {exit n != 1}' _run/fromATLAStoSolver/partL-coupling.txt ||
+    { cat _run/fromATLAStoSolver/partL-coupling.txt; fail "$2: not born in $1"; }
 }
 
 # 1. the phase of ICE, whichever comes first
