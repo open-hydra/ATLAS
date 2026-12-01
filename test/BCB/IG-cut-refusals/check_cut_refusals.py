@@ -24,9 +24,20 @@ IG-cut-known-answer), changed as each deck says.
                   beyond)
   chain           blocks A [-0.45, 0.85], B [0, 2], C [1.05, 3.05] along x ([0, 1]^2 across; cells 0.1, 0.2,
                   0.25): A owns its overlap with B, B owns its overlap with C, and C's donors in B are retired by A
+  partners-shared X = [0, 2] x [0, 1]^2 (8 x 4 x 4 cells) cut by two owners along x, H1 = [0, 0.7] (cells 0.1) and
+                  H2 = [1.05, 2] (cells 0.095 x 0.1 x 0.1), [0, 1]^2 across: the small cut cells 3 and 5 of X both
+                  take cell 4 as partner
+  donor-partnered the same with H1 = [0, 0.6]: cell 4 is a donor of H1's ghost cells and the partner of cell 5 in the
+                  cut by H2
 Cut to the end:
   chimera-104     a block of another phase inside G, its faces declared chimera (records 104): legal beside the cut
   chain-apart     the chain with C from 1.9: the two overlaps in B lie three cells apart
+  two-owners      X cut by H1 = [0, 0.6] and H2 = [1.4, 2] (cells 0.1), three cells apart: CELLS, FACES and RETIRED of
+                  X merge the two pairs
+  one-owner-two   H = [0.6, 1.6] x [0, 1]^2 (cells 0.1) owns its overlaps with G1 = [0, 1]^3 and G2 = [1.2, 2.2] x
+                  [0, 1]^2 (4^3 cells): PIECES merge the two pairs
+Every deck cut to the end passes scripts/check-cut.py, its cut file is in the line orders of the format, and line 2
+gives the largest ru of the phase's pairs with its snap as the [LOG] lines print them.
 
 Usage: python3 -B check_cut_refusals.py <ATLAS.sh>
 """
@@ -81,6 +92,14 @@ def decks():
     chain_faces = {1: but(EXT, f2='chimera-cut'), 2: but(EXT, f1='chimera-cut', f2='chimera-cut'),
                    3: but(EXT, f1='chimera-cut')}
     chain = [box((-0.45, 0.0, 0.0), 0.1, (13, 10, 10)), box((0.0, 0.0, 0.0), 0.2, (10, 5, 5))]
+    X = box((0.0, 0.0, 0.0), 0.25, (8, 4, 4))
+    two_faces = {1: EXT, 2: but(EXT, f2='chimera-cut'), 3: but(EXT, f1='chimera-cut')}
+
+    def two_owners(x1, x2):
+        n2 = round((2.0 - x2) / 0.1)
+        return [X, box((0.0, 0.0, 0.0), 0.1, (round(x1 / 0.1), 10, 10)),
+                box((x2, 0.0, 0.0), ((2.0 - x2) / n2, 0.1, 0.1), (n2, 10, 10))]
+    shared = E + 'block 1 is cut by blocks 2 and 3: cell (4, 1, 1) of block 1 is '
     refused = [
         ('mg-levels', [G(), H((4, 4, 4))], {1: EXT, 2: CUT}, dict(params={'MG-levels': 2}),
          [E + 'MG-levels = 2 in [ATLAS-Parameters]: a mesh with chimera-cut faces is written for one grid level '
@@ -135,11 +154,22 @@ def decks():
         ('chain', chain + [box((1.05, 0.0, 0.0), 0.25, (8, 4, 4))], chain_faces, {},
          [(E + 'block 2 is cut by block 1 and owns its overlap with block 3: cell (',
            ' in the second: two cut overlaps of one block must not share cells')]),
+        ('partners-shared', two_owners(0.7, 1.05), two_faces, {},
+         [shared + 'a partner in the first pair and a partner in the second: two cut overlaps of one block must not '
+          'share cells']),
+        ('donor-partnered', two_owners(0.6, 1.05), two_faces, {},
+         [shared + 'a donor in the first pair and a partner in the second: two cut overlaps of one block must not '
+          'share cells']),
     ]
     cut = [
         ('chimera-104', [G(), H(), C], {1: EXT, 2: CUT, 3: {f: 'chimera' for f in range(1, 7)}},
-         dict(phases=two, block_phase={1: 'gas', 2: 'gas', 3: 'air'})),
-        ('chain-apart', chain + [box((1.9, 0.0, 0.0), 0.25, (5, 4, 4))], chain_faces, {}),
+         dict(phases=two, block_phase={1: 'gas', 2: 'gas', 3: 'air'}), [(2, 1)]),
+        ('chain-apart', chain + [box((1.9, 0.0, 0.0), 0.25, (5, 4, 4))], chain_faces, {}, [(1, 2), (2, 3)]),
+        ('two-owners', two_owners(0.6, 1.4), two_faces, {}, [(2, 1), (3, 1)]),
+        ('one-owner-two', [box((0.0, 0.0, 0.0), 0.25, (4, 4, 4)), box((1.2, 0.0, 0.0), 0.25, (4, 4, 4)),
+                           box((0.6, 0.0, 0.0), 0.1, (10, 10, 10))],
+         {1: but(EXT, f2='chimera-cut'), 2: but(EXT, f1='chimera-cut'),
+          3: but(EXT, f1='chimera-cut', f2='chimera-cut')}, {}, [(3, 1), (3, 2)]),
     ]
     return refused, cut
 
@@ -167,7 +197,7 @@ def main(atlas):
               '%s: exit %d, missing %s, written %s' % (name, rc, missing, written))
         stop = [ln for ln in lines if ln.startswith('[ERROR]')]
         print('  %-15s exit %d: %s' % (name, rc, stop[0] if stop else '(no [ERROR] line)'))
-    for name, blocks, faces, opts in cut:
+    for name, blocks, faces, opts, deck_pairs in cut:
         d = '_run-' + name
         cd.write_deck(d, blocks, faces, sections={'adiabatic': cd.WALL}, phases=opts.get('phases'),
                       block_phase=opts.get('block_phase'))
@@ -183,17 +213,21 @@ def main(atlas):
             check(not os.path.exists(os.path.join(out, 'air-cut.txt')), name + ': air-cut.txt written')
             rc2, txt = cd.run_check(d, 'gas', zones=[1, 2])
             check(rc2 == 0, name + ': check-cut.py fails on the gas phase:\n' + txt)
-            bad2 = cd.line2_problem(os.path.join(out, 'gas-cut.txt'), log, [(2, 1)])
+            bad2 = cd.line2_problem(os.path.join(out, 'gas-cut.txt'), log, deck_pairs)
             check(not bad2, name + ': ' + bad2)
+            bad3 = cd.order_problems(d, 'gas')
+            check(not bad3, name + ': gas-cut.txt out of order in ' + bad3)
             print('  %-15s exit 0: %d records 104 in air-bc.txt; gas-cut.txt passes check-cut.py' % (name, n104))
         else:
             c = cd.read_cut(os.path.join(out, 'cut.txt'))
             pairs = c.get('PAIRS', [])
-            check([p[:2] for p in pairs] == [['1', '2'], ['2', '3']], name + ': PAIRS %s' % pairs)
+            check([tuple(int(x) for x in p[:2]) for p in pairs] == deck_pairs, name + ': PAIRS %s' % pairs)
             rc2, txt = cd.run_check(d)
             check(rc2 == 0, name + ': check-cut.py fails:\n' + txt)
-            bad2 = cd.line2_problem(os.path.join(out, 'cut.txt'), log, [(1, 2), (2, 3)])
+            bad2 = cd.line2_problem(os.path.join(out, 'cut.txt'), log, deck_pairs)
             check(not bad2, name + ': ' + bad2)
+            bad3 = cd.order_problems(d)
+            check(not bad3, name + ': cut.txt out of order in ' + bad3)
             print('  %-15s exit 0: PAIRS %s' % (name, '; '.join(' '.join(p[:2]) for p in pairs)))
     print('IG-cut-refusals: %s (%d failures)' % ('PASSED' if nfail == 0 else 'FAILED', nfail))
     return 1 if nfail else 0

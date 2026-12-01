@@ -114,3 +114,23 @@ def line2_problem(path, log, deck_pairs):
     if got != want or len(got) >= 200:
         return 'line 2 of %s is %r (%d characters), expected %r' % (os.path.basename(path), got, len(got), want)
     return ''
+
+
+def order_problems(d, prefix=''):
+    """the sections of a phase's cut.txt out of their line order ('' when none): CELLS and RETIRED by (block, k, j, i),
+    FACES by (block, d, k, j, i), PIECES by owner block, then the order of its 105 records in bc.txt, then (cut block,
+    k, j, i); each strictly increasing"""
+    out = os.path.join(d, 'fromATLAStoSolver')
+    pre = prefix + '-' if prefix else ''
+    c = read_cut(os.path.join(out, pre + 'cut.txt'))
+    recs = [key[:5] for key in read_records(os.path.join(out, pre + 'bc.txt')) if key[5] == 105]
+    pos = {key: n for n, key in enumerate(recs)}
+
+    def ints(t, n):
+        return [int(x) for x in t[:n]]
+    seqs = [('CELLS', [(b, k, j, i) for b, i, j, k in (ints(t, 4) for t in c['CELLS'])]),
+            ('FACES', [(b, dd, k, j, i) for b, dd, i, j, k in (ints(t, 5) for t in c['FACES'])]),
+            ('PIECES', [(t[0], pos.get(tuple(t[:5]), -1), t[5], t[8], t[7], t[6])
+                        for t in (ints(r, 9) for r in c['PIECES'])]),
+            ('RETIRED', [(b, k, j, i) for (b, i, j, k), dn in c['RETIRED']])]
+    return ', '.join(name for name, q in seqs if any(q[n] >= q[n + 1] for n in range(len(q) - 1)))
