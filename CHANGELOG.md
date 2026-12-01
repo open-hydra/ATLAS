@@ -82,6 +82,9 @@ All notable changes to ATLAS are listed here. The format follows
 
 ### Fixed
 
+- The ghost nodes of the four block edges at i = -1 (`grid.f90`, `extrapolate_nodes`) were wrong in builds by
+  ifx at -O2 and above, ATLAS's release flags included: on a uniform block their x was off by two cells. They
+  feed the volumes, centres and chimera searches of the edge ghost cells. gfortran builds were right.
 - BCB, `chimera`: donors below `1e-6` of the receiver volume were also dropped below 1e-18 m3, so cells of a few
   micrometres lost theirs. The threshold is relative only; a receiver without volume takes no donor.
 - BCB, `connection`: face centres matched within `1e-7` in mesh units, which joined distinct facelets of
