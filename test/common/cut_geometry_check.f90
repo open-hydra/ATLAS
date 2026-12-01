@@ -71,6 +71,7 @@ program cut_geometry_check
   call frame_of_a_tapered_block()
   call partners_by_position()
   call flat_and_inverted_cells()
+  call stops_of_the_module()
 
   if (nfail > 0) then
     write(*,'(A,I0,A)') 'cut-geometry: ', nfail, ' check(s) FAILED'
@@ -922,6 +923,72 @@ contains
     call check(abs(hA - blk(1)%vol(1,1,1)**(1.d0/3.d0)) <= 1.d-15, &
       'owner by the node mean: the cell whose node mean lies in B not measured')
   end subroutine owner_by_node_mean
+
+  ! ------------------------------------------------------------------------------------------ stops of the module
+
+  ! An input for every stop of cut_pair an input can reach, its message compared whole. 1: the box pair with H's i-
+  ! face left out of the 105 mask (the cut cells along it do not close); 2: a slab of H one cell thick inside the first
+  ! cells of G, its i- face left out (the cone of the missing piece turns the covered volume negative); 4: one cell of
+  ! G cut to 0.3, no neighbour; 5: H's 105 face 0.15 from G's boundary, its second ghost layer outside G; 6: G's 106
+  ! face reaching 0.2 beyond H; 7: H ending 0.1 beyond G's 106 face, less than two cells of G. 11 and 12:
+  ! flat_and_inverted_cells, cells_too_small. The other stops check the code itself: a cut that closes cell by cell
+  ! with its covered volumes within bounds also balances (3); a retired cell lies inside H, whose donor lattice
+  ! reaches beyond it (8); a face between a clipped cell and a cell off the shell meets no boundary of H (9); the
+  ! trilinear inverse (10) is checked on its own (inverse_at_large_coordinates)
+  subroutine stops_of_the_module()
+    type(block_type) :: blk(2)
+    type(cut_face_mask_t) :: m105(6), m106(6)
+    logical, parameter :: F = .false., T = .true.
+    mesh_cfg%meshType = 3
+    mesh_cfg%gc = [2, 2, 2]
+    mesh_cfg%delthe = 0.d0
+    call make_block(blk(1), [8, 8, 8], box_map([0.d0, 0.d0, 0.d0], [2.d0, 2.d0, 2.d0]))
+    call make_block(blk(2), [5, 5, 5], box_map([0.5625d0, 0.59375d0, 0.53125d0], [0.9375d0, 0.9375d0, 0.9375d0]))
+    call masks(blk(2)%dim, [F, T, T, T, T, T], m105)
+    call masks(blk(1)%dim, [F, F, F, F, F, F], m106)
+    call stop_leg(blk, m105, m106, 1, '[ERROR] chimera-cut: block 1 cell (3, 3, 3): its open faces and pieces do '// &
+      'not close, |defect| =  5.47E-01 h^2 (limit 1e-11 h^2)')
+    call make_block(blk(1), [4, 4, 4], box_map([0.d0, 0.d0, 0.d0], [1.d0, 1.d0, 1.d0]))
+    call make_block(blk(2), [1, 4, 4], box_map([0.025d0, -0.5d0, -0.5d0], [0.025d0, 2.d0, 2.d0]))
+    call masks(blk(2)%dim, [F, T, F, F, F, F], m105)
+    call masks(blk(1)%dim, [F, F, F, F, F, F], m106)
+    call stop_leg(blk, m105, m106, 2, '[ERROR] chimera-cut: block 1 cell (1, 1, 1): covered volume -5.21E-04 of a '// &
+      'cell of volume  1.56E-02')
+    call make_block(blk(1), [1, 1, 1], box_map([0.d0, 0.d0, 0.d0], [1.d0, 1.d0, 1.d0]))
+    call make_block(blk(2), [3, 3, 3], box_map([0.3d0, -0.2d0, -0.2d0], [1.d0, 1.4d0, 1.4d0]))
+    call masks(blk(2)%dim, [T, F, F, F, F, F], m105)
+    call masks(blk(1)%dim, [F, F, F, F, F, F], m106)
+    call stop_leg(blk, m105, m106, 4, '[ERROR] chimera-cut: block 1 cell (1, 1, 1): open fraction 0.3000, below '// &
+      '0.5 - 1e-12, and no face neighbour of open fraction 0.5 - 1e-12 or more is free to merge with')
+    call make_block(blk(1), [4, 4, 4], box_map([0.d0, 0.d0, 0.d0], [1.d0, 1.d0, 1.d0]))
+    call make_block(blk(2), [10, 5, 5], box_map([0.15d0, 0.d0, 0.d0], [2.d0, 1.d0, 1.d0]))
+    call masks(blk(2)%dim, [T, F, F, F, F, F], m105)
+    call masks(blk(1)%dim, [F, T, F, F, F, F], m106)
+    call stop_leg(blk, m105, m106, 5, '[ERROR] chimera-cut: block 2 face 1: 25 ghost cells have no non-retired '// &
+      'donor in block 1 (the overlap is narrower than two cells of block 2 beyond the cut)')
+    call make_block(blk(2), [7, 4, 5], box_map([0.6d0, 0.d0, 0.d0], [1.4d0, 0.8d0, 1.d0]))
+    call masks(blk(2)%dim, [T, F, F, T, F, F], m105)
+    call stop_leg(blk, m105, m106, 6, '[ERROR] chimera-cut: block 1 face 2: 4 facelets declared chimera-cut lie '// &
+      'partly outside block 2: only a face inside the owner can be cut')
+    call make_block(blk(2), [5, 5, 5], box_map([0.6d0, 0.d0, 0.d0], [0.5d0, 1.d0, 1.d0]))
+    call masks(blk(2)%dim, [T, F, F, F, F, F], m105)
+    call stop_leg(blk, m105, m106, 7, '[ERROR] chimera-cut: block 1 face 2: 16 ghost cells have no donor in block '// &
+      '2 (block 2 extends less than two cells of block 1 beyond the face)')
+  end subroutine stops_of_the_module
+
+  ! One stop: G = blk(1) cut by H = blk(2) must stop with this code and this message
+  subroutine stop_leg(blk, m105, m106, code, want)
+    type(block_type), intent(in) :: blk(2)
+    type(cut_face_mask_t), intent(in) :: m105(6), m106(6)
+    integer, intent(in) :: code
+    character(len=*), intent(in) :: want
+    type(cut_result_t) :: res
+    character(len=20) :: tag
+    call cut_pair(blk, 2, 1, m105, m106, 1.d-13, res)
+    write(tag,'(A,I0)') 'stop ', code
+    write(*,'(A,A,I0,A,A)') '  '//trim(tag), ': code ', res%ierr, ': ', trim(res%msg)
+    call check(res%ierr == code .and. trim(res%msg) == want, trim(tag)//': another stop, or another message')
+  end subroutine stop_leg
 
   ! ------------------------------------------------------------------------------------ frame of a tapered block
 
