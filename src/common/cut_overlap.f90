@@ -15,6 +15,7 @@ module cut_overlap_mod
 
   public :: cut_face_mask_t, cut_fill_t, cut_result_t, box_hash_t
   public :: cut_pair, cell_size, cell_nodes, build_cell_hash, locate_point, owner_measure, donor_weights
+  public :: block_scales, pair_snap
   public :: DONOR_PLAIN, DONOR_OWNER, DONOR_CUT
 
   ! Donor rules of donor_weights
@@ -46,6 +47,7 @@ module cut_overlap_mod
     integer :: iH = 0, iG = 0
     integer :: nG(3) = 0, nH(3) = 0
     real(8) :: snap = 0.d0
+    real(8) :: ru = 1.d0                      ! factor of the round-off thresholds: snap / (1e-12 min(h_G, h_H)), >= 1
     integer, allocatable :: cls(:,:,:)        ! class of the interior cells of G: 0, 1 (cut) or 2 (retired)
     logical, allocatable :: shell(:,:,:)      ! cells of G whose box meets the boundary of H
     real(8), allocatable :: vraw(:,:,:)       ! open volume before the floor: V - covered volume
@@ -126,6 +128,35 @@ contains
       cell_size = sqrt(b%vol(i,j,k)/t)
     endif
   end function cell_size
+
+  ! Scales of a block: the smallest size of its interior cells, the largest |coordinate| of its nodes (ghost nodes
+  ! included)
+  subroutine block_scales(b, hmin, xmax)
+    class(block_type), intent(in) :: b
+    real(8), intent(out) :: hmin, xmax
+    integer :: i, j, k
+    hmin = huge(1.d0)
+    do k = 1, b%dim(3); do j = 1, b%dim(2); do i = 1, b%dim(1)
+      hmin = min(hmin, cell_size(b, i, j, k))
+    enddo; enddo; enddo
+    xmax = 0.d0
+    do k = lbound(b%node, 3), ubound(b%node, 3)
+      do j = lbound(b%node, 2), ubound(b%node, 2)
+        do i = lbound(b%node, 1), ubound(b%node, 1)
+          xmax = max(xmax, maxval(abs(b%node(i,j,k)%c(1:3))))
+        enddo
+      enddo
+    enddo
+  end subroutine block_scales
+
+  ! Distance under which a point is taken on a plane, for two blocks of scales (hA, xA) and (hB, xB) (block_scales):
+  ! 1e-12 of the smaller cell size, or 64 round-off units of the larger coordinate when that is larger. A point on a
+  ! plane is off it by the round-off of its coordinates, about eps |X|: above 1e-12 h on cells smaller than 1.4e-2
+  ! of their coordinates
+  pure real(8) function pair_snap(hA, hB, xA, xB)
+    real(8), intent(in) :: hA, hB, xA, xB
+    pair_snap = max(1.d-12*min(hA, hB), 64.d0*epsilon(1.d0)*max(xA, xB))
+  end function pair_snap
 
   ! Sign of the frame (i, j, k) of a block: +1 right-handed, -1 left-handed: the sign of the sum of the signed
   ! 24-tetrahedron volumes of its interior cells (one flat or inverted cell does not turn it). Not the edges of the
@@ -440,9 +471,10 @@ contains
   ! Trilinear weights of the point P in the lattice of the 24-tetrahedron centroids of the cells of b: the 8 cells
   ! base..base+1 whose trilinear map holds P (Newton from s = 1/2, the base shifted while s leaves [0, 1]), parametric
   ! coordinates within 1e-12 of 0 or 1 set to 0 or 1, zero weights left out; then the rule. start = a cell next to P.
-  ! cls and hold (class and holder of the interior cells) are read by DONOR_CUT only. ierr: 1 no convergence or
-  ! singular map, 2 the lattice leaves the cells of b, 3 no donor left after the rule.
-  subroutine donor_weights(b, P, rule, start, n, ijk, w, ndrop, ierr, nraw, rijk, rw, cls, hold)
+  ! cls and hold (class and holder of the interior cells) are read by DONOR_CUT only. ru (default 1) multiplies the
+  ! round-off thresholds (the Newton stops, the parametric range). ierr: 1 no convergence or singular map, 2 the
+  ! lattice leaves the cells of b, 3 no donor left after the rule.
+  subroutine donor_weights(b, P, rule, start, n, ijk, w, ndrop, ierr, nraw, rijk, rw, cls, hold, ru)
     class(block_type), intent(in) :: b
     real(8), intent(in) :: P(3)
     integer, intent(in) :: rule, start(3)
@@ -451,11 +483,14 @@ contains
     integer, intent(out), optional :: nraw, rijk(3,8)
     real(8), intent(out), optional :: rw(8)
     integer, intent(in), optional :: cls(:,:,:), hold(:,:,:,:)
-    real(8) :: xv(3,8), s(3), x(3), jac(3,3), ds(3), det, vol, sh(3), wt, wsum, sw(8), dn, dprev
+    real(8), intent(in), optional :: ru
+    real(8) :: xv(3,8), s(3), x(3), jac(3,3), ds(3), det, vol, sh(3), wt, wsum, sw(8), dn, dprev, r
     integer :: base(3), lo(3), hi(3), it, nshift, a, bb, c, m, v(3), nd, kept, d, q
     integer :: cijk(3,8)
     logical :: conv, two_d
     n = 0; ijk = 0; w = 0.d0; ndrop = 0; ierr = 0
+    r = 1.d0
+    if (present(ru)) r = ru
     if (present(nraw)) nraw = 0
     if (present(rijk)) rijk = 0
     if (present(rw)) rw = 0.d0
@@ -495,7 +530,7 @@ contains
         s = s + ds
         ! converged: a step below 1e-14, or a small step that no longer halves (the round-off of the map)
         dn = sum(abs(ds))
-        if (dn < 1.d-14 .or. (dn < 1.d-10 .and. dn >= 0.5d0*dprev)) then
+        if (dn < r*1.d-14 .or. (dn < r*1.d-10 .and. dn >= 0.5d0*dprev)) then
           conv = .true.
           exit
         endif
@@ -505,19 +540,19 @@ contains
         ierr = 1
         return
       endif
-      if (all(s >= -1.d-12 .and. s <= 1.d0 + 1.d-12)) exit
+      if (all(s >= -r*1.d-12 .and. s <= 1.d0 + r*1.d-12)) exit
       if (nshift == 5) then
         ierr = 1
         return
       endif
       do d = 1, 3
-        if (s(d) < -1.d-12) base(d) = base(d) - 1
-        if (s(d) > 1.d0 + 1.d-12) base(d) = base(d) + 1
+        if (s(d) < -r*1.d-12) base(d) = base(d) - 1
+        if (s(d) > 1.d0 + r*1.d-12) base(d) = base(d) + 1
       enddo
     enddo
     do d = 1, 3
-      if (abs(s(d)) <= 1.d-12) s(d) = 0.d0
-      if (abs(s(d) - 1.d0) <= 1.d-12) s(d) = 1.d0
+      if (abs(s(d)) <= r*1.d-12) s(d) = 0.d0
+      if (abs(s(d) - 1.d0) <= r*1.d-12) s(d) = 1.d0
     enddo
     ! raw weights, in the vertex order a fastest
     nd = 0
@@ -621,7 +656,10 @@ contains
 
   ! Block G = blk(iG) cut by block H = blk(iH), which owns the overlap. is105(f)%m: the facelets of face f of H on the
   ! cut (BC 105); is106(f)%m: the facelets of face f of G inside H (BC 106); an unallocated mask is a face without
-  ! any. snap: the distance under which a point is taken on a plane. res%ierr /= 0 on a failed check, with
+  ! any. snap: the distance under which a point is taken on a plane (pair_snap); every round-off threshold of the
+  ! checks is multiplied by ru = snap / (1e-12 min(h_G, h_H)), at least 1 (res%ru), the closure stop up to 5e-10 h^2
+  ! (below the readers' 1e-9 h^2); not the small-cell band, nor the floor of the open volume. ru above 1e6 stops the
+  ! pair: its cells are too small for their coordinates in double precision. res%ierr /= 0 on a failed check, with
   ! res%msg; the lists of res are then incomplete.
   subroutine cut_pair(blk, iH, iG, is105, is106, snap, res)
     class(block_type), intent(in) :: blk(:)
@@ -634,6 +672,8 @@ contains
     real(8) :: sgG, sgH, xo(3)
     real(8), allocatable :: x24G(:,:,:,:), x24H(:,:,:,:), xnG(:,:,:,:)
     real(8) :: cdiv, ccut                 ! rounding errors carried by the compensated sums res%vdiv, res%vcut
+    real(8) :: ru, hminG, hminH, xmaxG, xmaxH
+    character(len=300) :: tmsg
     real(8), allocatable :: vcov(:,:,:), mcov(:,:,:,:)
     logical, allocatable :: hasp(:,:,:)
     type(box_hash_t) :: hTri, hHi, hHa, hGi, hGa
@@ -680,6 +720,18 @@ contains
     call refuse_flat(iG, sgG)
     call refuse_flat(iH, sgH)
     if (res%ierr /= 0) return
+    call block_scales(blk(iG), hminG, xmaxG)
+    call block_scales(blk(iH), hminH, xmaxH)
+    ru = max(1.d0, snap/(1.d-12*min(hminG, hminH)))
+    res%ru = ru
+    if (ru > 1.d6) then
+      write(tmsg,'(A,I0,A,I0,A,ES9.2,A,ES9.2,A,ES9.2,A)') '[ERROR] chimera-cut: blocks ', iH, ' and ', iG, &
+        ': the smallest cell (', min(hminG, hminH), ' m) is ', max(xmaxG, xmaxH)/min(hminG, hminH), &
+        ' times smaller than the largest coordinate (', max(xmaxG, xmaxH), &
+        ' m): the cells are too small for their coordinates in double precision'
+      call fail(12, trim(tmsg))
+      return
+    endif
 
     ! 24-tetrahedron centroids of every cell of both blocks, ghost cells included; node means of G's cells
     allocate(x24G(3, lbG(1):ubG(1), lbG(2):ubG(2), lbG(3):ubG(3)), x24H(3, lbH(1):ubH(1), lbH(2):ubH(2), lbH(3):ubH(3)))
@@ -1107,16 +1159,16 @@ contains
         o = res%vraw(i,j,k)/V
         res%omin = min(res%omin, o)
         res%omax = max(res%omax, o)
-        if (res%vraw(i,j,k) < -1.d-12*V .or. res%vraw(i,j,k) > (1.d0 + 1.d-12)*V) then
+        if (res%vraw(i,j,k) < -ru*1.d-12*V .or. res%vraw(i,j,k) > (1.d0 + ru*1.d-12)*V) then
           write(t,'(A,I0,A,3(I0,A),ES9.2,A,ES9.2)') '[ERROR] chimera-cut: block ', iG, ' cell (', i, ', ', j, ', ', k, &
             '): covered volume ', vcov(i,j,k), ' of a cell of volume ', V
           call fail(2, trim(t))
           return
         endif
-        if (o <= O_RETIRED .and. .not. hasp(i,j,k)) then
+        if (o <= ru*O_RETIRED .and. .not. hasp(i,j,k)) then
           res%cls(i,j,k) = 2
           res%vopen(i,j,k) = 0.d0
-        elseif (hasp(i,j,k) .or. o < 1.d0 - O_UNCUT) then
+        elseif (hasp(i,j,k) .or. o < 1.d0 - ru*O_UNCUT) then
           res%cls(i,j,k) = 1
           res%vopen(i,j,k) = min(V, max(res%vraw(i,j,k), V_FLOOR*V))
           if (o > 1.d-10) res%xpos(:,i,j,k) = blk(iG)%node(i-1,j-1,k-1)%c(1:3) + &
@@ -1135,6 +1187,7 @@ contains
       real(8) :: So(3), Ao, xf(3), clo, h2, sum6(3)
       logical :: listed, closed, bad
       character(len=300) :: t
+      character(len=12) :: lim
       cnt = 0
       allocate(res%fkey(4,nsf), res%fs(3,nsf), res%fx(3,nsf))
       do f = 1, nsf
@@ -1150,9 +1203,9 @@ contains
         if (lo(d) >= 1 .and. hi(d) <= nG(d)) then
           if (res%shell(lo(1),lo(2),lo(3)) .neqv. res%shell(hi(1),hi(2),hi(3))) then
             if (merge(ch, cl, res%shell(lo(1),lo(2),lo(3))) == 2) then
-              bad = abs(scA(f) - sfA(f)) > 1.d-12*sfA(f)
+              bad = abs(scA(f) - sfA(f)) > ru*1.d-12*sfA(f)
             else
-              bad = abs(scA(f)) > 1.d-12*sfA(f)
+              bad = abs(scA(f)) > ru*1.d-12*sfA(f)
             endif
             if (bad) then
               write(t,'(A,I0,A,I0,A,3(I0,A))') '[ERROR] chimera-cut: block ', iG, ' face ', d, ' (', lo(1), ', ', &
@@ -1162,12 +1215,12 @@ contains
             endif
           endif
         endif
-        listed = ((cl == 1 .or. ch == 1) .and. scA(f) > 1.d-12*sfA(f)) .or. &
+        listed = ((cl == 1 .or. ch == 1) .and. scA(f) > ru*1.d-12*sfA(f)) .or. &
                  ((cl == 0 .or. cl == 1) .and. ch == 2) .or. ((ch == 0 .or. ch == 1) .and. cl == 2)
         if (d == 3 .and. mesh_cfg%meshType == -2) listed = .false.
         So = sfS(:,f) - scS(:,f)
         Ao = sfA(f) - scA(f)
-        closed = cl == 2 .or. ch == 2 .or. norm(So) < 1.d-13*norm(sfS(:,f))
+        closed = cl == 2 .or. ch == 2 .or. norm(So) < ru*1.d-13*norm(sfS(:,f))
         if (closed) then
           So = 0.d0
           xf = sfm(:,f)
@@ -1198,9 +1251,12 @@ contains
         clo = norm(sum6 - res%psum(:,i,j,k))
         h2 = cell_size(blk(iG), i, j, k)**2
         res%closure = max(res%closure, clo/h2)
-        if (clo > 1.d-11*h2) then
+        if (clo > min(ru*1.d-11, 5.d-10)*h2) then
+          lim = '1e-11'
+          if (ru > 1.d0) write(lim,'(ES9.2)') min(ru*1.d-11, 5.d-10)
           write(t,'(A,I0,A,3(I0,A),ES9.2,A)') '[ERROR] chimera-cut: block ', iG, ' cell (', i, ', ', j, ', ', k, &
-            '): its open faces and pieces do not close, |defect| = ', clo/h2, ' h^2 (limit 1e-11 h^2)'
+            '): its open faces and pieces do not close, |defect| = ', clo/h2, ' h^2 (limit '//trim(adjustl(lim))// &
+            ' h^2)'
           call fail(1, trim(t))
           return
         endif
@@ -1244,7 +1300,7 @@ contains
       enddo
       res%vcut = res%vcut + ccut
       res%vdiv = res%vdiv + cdiv
-      if (abs(res%vcut - res%vdiv) > 1.d-10*abs(res%vdiv)) then
+      if (abs(res%vcut - res%vdiv) > ru*1.d-10*abs(res%vdiv)) then
         write(tx,'(A,I0,A,I0,A,ES14.7,A,I0,A,ES14.7,A)') '[ERROR] chimera-cut: blocks ', iH, ' and ', iG, &
           ': the cut cells remove ', res%vcut, ' m3 of block ', iG, ', the overlap encloses ', res%vdiv, ' m3'
         call fail(3, trim(tx))
@@ -1344,7 +1400,7 @@ contains
           idx((f + 1)/2) = nf
           id = face_id((f + 1)/2, idx)
           if (id > 0) then
-            if (abs(scA(id) - sfA(id)) > 1.d-12*sfA(id)) nbad = nbad + 1
+            if (abs(scA(id) - sfA(id)) > ru*1.d-12*sfA(id)) nbad = nbad + 1
           elseif (res%cls(inner(1),inner(2),inner(3)) /= 2) then
             nbad = nbad + 1
           endif
@@ -1471,7 +1527,7 @@ contains
       endif
       if (.not. found) return
       call donor_weights(blk(ib), fl%x, rule, ijk, fl%n, fl%d, fl%w, fl%ndrop, ierr, fl%nraw, fl%draw, fl%wraw, &
-        res%cls, res%hold)
+        res%cls, res%hold, ru)
       if (ierr == 1) then
         write(t,'(A,I0,A,3(ES14.7,A))') '[ERROR] chimera-cut: block ', ib, ': the trilinear inverse at (', fl%x(1), &
           ', ', fl%x(2), ', ', fl%x(3), ') did not converge (internal)'

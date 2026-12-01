@@ -1960,6 +1960,8 @@ set_tests_properties(cut-clip PROPERTIES
 # The box pair also with G, and with H, numbered from z = 2 down (left-handed): the same closed form.
 # On the three box pairs, every cell position, face and piece vector and centroid, piece sum and open volume against
 # the box pair's closed forms.
+# Aeq0 translated by 1e5 h (the snap and the round-off thresholds times ru = 1.4e3): the same numbers; a pair whose
+# cells are too small for their coordinates (ru above 1e6) refused.
 add_executable(cut_geometry_check common/cut_geometry_check.f90 ${CMAKE_SOURCE_DIR}/src/common/grid.f90
     ${CMAKE_SOURCE_DIR}/src/common/geometry_intersection.f90 ${CMAKE_SOURCE_DIR}/src/common/cut_overlap.f90)
 target_link_libraries(cut_geometry_check PRIVATE ORION)
