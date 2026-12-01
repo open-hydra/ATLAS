@@ -2178,6 +2178,22 @@ set_tests_properties(grid-p3d-3D PROPERTIES
     ENVIRONMENT "${_TEST_ENV}"
 )
 
+# ---- MDB : cut-refused (a cut-overlap mesh is not split) ----------------------------------------------------------
+# Two decks of IG-cut-known-answer cut by BCB, and a deck of two phases whose second holds the pair: MDB stops on
+# <prefix>cut.txt before any grid is read and writes nothing, --sweep included, and on the first record 105 or 106 once
+# that file is gone; check-bc.py checks the donors of 105 (interior) and 106 (interior or first ghost layer across one
+# face) and fails on a donor moved out of that range, an edge ghost included.
+add_test(
+    NAME    MDB-cut-refused
+    COMMAND python3 -B ${CMAKE_SOURCE_DIR}/test/MDB/cut-refused/check_mdb_cut.py ${CMAKE_SOURCE_DIR}/ATLAS.sh
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/MDB/cut-refused"
+)
+set_tests_properties(MDB-cut-refused PROPERTIES
+    LABELS      "MDB;regression"
+    TIMEOUT     300
+    ENVIRONMENT "${_TEST_ENV}"
+)
+
 # ---- MDB : manifold-split (a BC 501 record through the split) ----------------
 # Block 1 restricted to j cuts (halo-weight 0 so that the cut is kept), so that
 # its face 2 -- the outlet of the manifold -- is shared by two new blocks, which
@@ -3456,7 +3472,8 @@ set_tests_properties(GUI-runner PROPERTIES
 # ---- GUI : GUI-outputs (what the GUI reads back of GPB and BCB: the tables of a gas, a condensed, a solid phase and the
 # ----       (p, h) grid of a real fluid, the thermodynamics and the transport of a gas as one sheet, the reactions named
 # ----       from chemistry-info.txt; the BC id of every cell of every face of a boundary file whatever the payload lines
-# ----       in between, the tables a dispersed phase repeats, the blocks of a phase placed on the mesh, a multigrid level
+# ----       in between (of a chimera or cut-overlap record: its donor counts), the tables a dispersed phase repeats,
+# ----       the blocks of a phase placed on the mesh, a multigrid level
 # ----       drawn on its cells; the scales of the plots and the cases remembered (with PyQt6); GPB writes Cantera's cp
 # ----       of O2 (with Cantera) and BCB the id each face of a suite deck implies; numpy; skipped (77) without it) ------
 add_test(

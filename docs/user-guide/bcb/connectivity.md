@@ -209,7 +209,10 @@ files of a phase number the blocks of that phase in their deck order):
 - the cells of a pair are too small for their coordinates in double precision (`ru` above `1e6`);
 - a check on the cut itself fails (closure of a cut cell, its covered volume, the volume of the overlap).
 
-Limits of this version: one grid level (`MG-levels = 1`), and one process: a cut-overlap mesh must not be split by MDB.
+Limits of this version: one grid level (`MG-levels = 1`), and one process: MDB refuses to split a cut-overlap mesh
+(it stops on `<prefix>cut.txt`, see [MDB](../mdb/index.md)). `scripts/check-bc.py` reads the records `105`/`106` like
+a `102` and checks that every donor lies in its block: a `105` donor in the interior, a `106` donor in the interior or
+the first ghost layer across one face (one index `0` or `N+1`, the other two inside).
 
 ---
 

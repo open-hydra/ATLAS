@@ -30,6 +30,7 @@ KEYWORD_BCS = [
     "chimera",
     "null",
     "axisymmetric",
+    "chimera-cut",
 ]
 
 # BC types that are defined through a named ``[section]`` with ``type = <type>``.

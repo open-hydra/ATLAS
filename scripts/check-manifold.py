@@ -46,7 +46,7 @@ def read_501(path):
             continue
         b, i, j, k, f, t = (int(x) for x in s[:6])
         np_ = 0
-        if t in (102, 104):
+        if t in (102, 104, 105, 106):
             n1, n2 = (int(x) for x in lines[il + 1].split()[:2])
             np_ = 1 + n1 + n2
         elif t in ONE_PROP:

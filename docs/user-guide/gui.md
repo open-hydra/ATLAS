@@ -258,12 +258,13 @@ wall (`301`, `302`) from the keys of its section, an inlet the variant its
 keys select (`401`–`421`).
 
 The BCs take the categorical colours in the order of their ids; the faces
-between blocks — connections, chimera, periodic — and the null BC are neutral
-grey, so the boundaries stand out. The legend under the view names every id
+between blocks — connections, chimera, cut overlap (`105`, `106`), periodic —
+and the null BC are neutral grey, so the boundaries stand out. The legend under the view names every id
 and counts its cells. A **click on a cell** outlines it and gives its record:
 the block, the face, the cell, the id and what it is, and the values of its
 payload by name (`T = 2000, ks = 0, eps = 0`; the mass fractions by species;
-the neighbour of a connection; the donor counts of a chimera cell); the face
+the neighbour of a connection; the donor counts of a chimera or a
+cut-overlap cell); the face
 is selected in the tree, with what the deck assigns it on the right.
 
 The menu over the legend picks the phase, and a multigrid level (`bc2.txt`,

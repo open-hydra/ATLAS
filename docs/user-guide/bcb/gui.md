@@ -82,8 +82,8 @@ Boundary conditions come in two kinds, matching the INI format:
 
     Click a face (in the 3-D view or the tree), then pick a **no-input keyword
     BC** — `symmetry`, `outlet`, `extrapolation`, `connection`, `chimera`,
-    `null`, `axisymmetric`. These are written straight onto the face line and
-    need no section.
+    `null`, `axisymmetric`, `chimera-cut`. These are written straight onto the
+    face line and need no section.
 
 === "Build — BCs with input"
 

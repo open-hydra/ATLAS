@@ -39,6 +39,7 @@ KEYWORD_COLORS = {
     "chimera": "#9b59b6",
     "null": "#5a6676",
     "axisymmetric": "#a8805a",
+    "chimera-cut": "#c0559b",
 }
 SECTION_PALETTE = [
     "#e05c5c", "#5cb87a", "#f5a623", "#3498db", "#e84393",

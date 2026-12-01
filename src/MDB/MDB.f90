@@ -77,6 +77,11 @@ program MDB
     write(*,'(A)') ' [WARNING] same-cut needs [MDB-Phase1] and [MDB-Phase2]: ignored for a single phase'
   endif
 
+  ! ── A cut-overlap mesh is not split: every phase is checked before any grid is read ──
+  do ip = 1, cfg%nphase
+    call refuse_cut_mesh(ip)
+  enddo
+
   ! ── Sweep: the best cut per rank count, nothing written ─────────────────────
   if (len_trim(sweep_list) > 0) then
     do ip = 1, cfg%nphase
@@ -419,6 +424,24 @@ contains
     write(*,'(A)') '   pred.time and spread are the [MDB-Cost] model over the ranks the solvers'' LPT forms.'
 
   end subroutine sweep_phase
+
+
+  !> A phase whose BC folder holds BCB's cut file has records 105/106 (a cut overlap), whose donors and cut data
+  !> a split cannot carry: stop. Called for every phase before the first one is read, so that nothing is written.
+  subroutine refuse_cut_mesh(ip)
+    integer, intent(in) :: ip
+    character(len=llen) :: fcut
+    logical :: ex
+
+    fcut = trim(cfg%phase(ip)%bc_in)//'/'//trim(cfg%phase(ip)%prefix)//'cut.txt'
+    inquire(file=trim(fcut), exist=ex)
+    if (ex) then
+      write(*,'(A)') ' [ERROR] '//trim(fcut)// &
+        ': a cut-overlap mesh (BC 105/106) cannot be split for MPI in this version'
+      stop 1
+    endif
+
+  end subroutine refuse_cut_mesh
 
 
   !> "8,12,16" -> [8, 12, 16]

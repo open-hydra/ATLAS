@@ -6,6 +6,11 @@
   * every boundary cell of every block appears the same number of times
   * connection/periodic records are reciprocal
   * chimera donors point inside a real block (ghost layers allowed)
+  * cut-overlap donors (types 105 and 106, read like a 102) point into their
+    block: a 105 donor (the owner's ghost, given by the cut block) into its
+    interior, a 106 donor (the cut block's ghost, given by the owner) into its
+    interior or its first ghost layer across one face (one index 0 or N+1, the
+    other two inside; never an edge or corner ghost)
 
 --dispersed reads the file the way ATLAS_BCB::write_dp_bc wrote it: no property
 line under the 300-series, and the whole boundary table repeated once per
@@ -37,6 +42,7 @@ def parse(path, dispersed=False):
     recs = defaultdict(list)   # (b,i,j,k,f) -> [(type, propline), ...] one per copy
     chim = []          # (b,i,j,k,f, [(db,di,dj,dk)])
     xchim = []         # the same for type 104, whose donors live in the other phase
+    cut = []           # (type, b,i,j,k,f, [(db,di,dj,dk)]) of the types 105, 106
     dims = defaultdict(lambda: [0, 0, 0])
     with open(path) as fh:
         lines = fh.read().split('\n')
@@ -59,24 +65,27 @@ def parse(path, dispersed=False):
         d[0] = max(d[0], i); d[1] = max(d[1], j); d[2] = max(d[2], k)
         prop = None
         np_ = 0
-        if t in (102, 104):
+        if t in (102, 104, 105, 106):
             n1, n2 = (int(x) for x in lines[il + 1].split()[:2])   # a 104 may end with ks
             np_ = 1 + n1 + n2
             donors = []
             for c in range(n1 + n2):
                 p = lines[il + 2 + c].split()
                 donors.append(tuple(int(x) for x in p[:4]))
-            (chim if t == 102 else xchim).append((b, i, j, k, f, donors))
+            if t in (105, 106):
+                cut.append((t, b, i, j, k, f, donors))
+            else:
+                (chim if t == 102 else xchim).append((b, i, j, k, f, donors))
         elif t in one_prop:
             np_ = 1
             prop = lines[il + 1]
         recs[(b, i, j, k, f)].append((t, prop))
         il += 1 + np_
-    return recs, chim, xchim, dims, nrec
+    return recs, chim, xchim, cut, dims, nrec
 
 
 def main(path, dispersed=False):
-    recs, chim, xchim, dims, nrec = parse(path, dispersed)
+    recs, chim, xchim, cut, dims, nrec = parse(path, dispersed)
     ncopy = max((len(v) for v in recs.values()), default=1)
     copies = f', {ncopy} copies of the boundary table' if ncopy > 1 else ''
     print(f'{path}: {nrec} records, {len(dims)} blocks{copies}')
@@ -162,6 +171,33 @@ def main(path, dispersed=False):
             err += 1
         else:
             print(f'  [ok]   all {ndon} chimera donors inside their block')
+    # cut-overlap donors: 105 in the interior of their block, 106 in its interior or its first ghost layer across one
+    # face: at most one index outside 1..N, and that one 0 or N+1
+    badx = 0
+    nxd = 0
+    for (t, b, i, j, k, f, donors) in cut:
+        nout = 0 if t == 105 else 1
+        for (db, di, dj, dk) in donors:
+            nxd += 1
+            if db not in dims:
+                badx += 1
+                continue
+            ni, nj, nk = dims[db]
+            idx = ((di, ni), (dj, nj), (dk, nk))
+            out = sum(1 for (x, m) in idx if not 1 <= x <= m)
+            if out > nout or any(not 0 <= x <= m + 1 for (x, m) in idx):
+                badx += 1
+                if badx < 4:
+                    where = 'interior' if t == 105 else 'interior, or the first ghost layer across one face'
+                    print(f'  [FAIL] cut-overlap donor {(db,di,dj,dk)} of a {t} record outside block {db} '
+                          f'{(ni,nj,nk)} ({where})')
+    if cut:
+        n105 = sum(1 for c in cut if c[0] == 105)
+        if badx:
+            print(f'  [FAIL] {badx} of {nxd} cut-overlap donors out of range')
+            err += 1
+        else:
+            print(f'  [ok]   all {nxd} cut-overlap donors in range ({n105} records 105, {len(cut) - n105} 106)')
     if xchim:
         nxdon = sum(len(donors) for (*_, donors) in xchim)
         print(f'  [--]   {len(xchim)} type-104 chimera records ({nxdon} donors) skipped '
