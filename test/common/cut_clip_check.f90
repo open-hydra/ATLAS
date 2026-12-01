@@ -3,7 +3,8 @@
 !> the 24 tetrahedra of a cube, a face shared by two cells covered once, a cell cut 1e-6 of its size from a face, a
 !> one-cell wedge cut by another on the same theta planes, the tie rule of a plane shared by two tetrahedra, a
 !> triangle lying on a face between two cells, flat tetrahedra, left-handed cells, a re-entrant cell whose tetrahedra
-!> have both signs, the first moment of a covered volume, and the centroid and volume of four cells and of a flat one.
+!> have both signs, the first moment of a covered volume, the centroid and volume of four cells and of a flat one, and
+!> a triangle on a face of a cell that only touches tetrahedra of the cell along an edge.
 !> Cells are given by their 8 nodes in the chimera order, node 1 + 4 a + b + 2 c for the corner (a, b, c).
 program cut_clip_check
   use intersection_mod, only: tet_planes_t, cellTetPlanes, clipTriangleByTet, polygonMoments, polygonCone, &
@@ -30,6 +31,7 @@ program cut_clip_check
   call re_entrant_cell()
   call centroid_pins()
   call flat_cell()
+  call edge_contact()
 
   if (nfail > 0) then
     write(*,'(A,I0,A)') 'cut_clip_check: ', nfail, ' check(s) FAILED'
@@ -717,6 +719,36 @@ contains
       q(:,k) = c + matmul(R, p(:,k) - c)
     enddo
   end function rotated
+
+  !> A triangle on the face z = 0 of the unit cube, with the normal of a block boundary pointing out of the cube: the
+  !> tetrahedra of the face z = 0 leave it to the cell below, and those of the four side faces touch z = 0 only along
+  !> an edge of the cube. No tetrahedron returns a polygon, not even one of zero area along that edge; also with the
+  !> triangle moved by +-1e-14 (within snap), where a polygon along the edge would have the width of the round-off
+  subroutine edge_contact()
+    type(tet_planes_t) :: tp(24)
+    real(R8) :: c(3,8), tri(3,3), poly(3,7), S(3), A, X(3), z, amax
+    integer :: n, np, nkept, sh
+    c = box_cell([0._R8, 0._R8, 0._R8], [1._R8, 1._R8, 1._R8])
+    call cellTetPlanes(c, c(:,1), tp)
+    nkept = 0
+    amax = 0._R8
+    do sh = -1, 1
+      z = sh*1.e-14_R8
+      tri = reshape([-1._R8, -1._R8, z,  3._R8, -1._R8, z,  -1._R8, 3._R8, z], [3,3])
+      do n = 1, 24
+        call clipTriangleByTet(tri - spread(c(:,1), 2, 3), tp(n), 1.e-12_R8, poly, np, [0._R8, 0._R8, -1._R8])
+        if (np == 0) cycle
+        nkept = nkept + 1
+        if (np >= 3) then
+          call polygonMoments(poly, np, S, A, X)
+          amax = max(amax, A)
+        endif
+      enddo
+    enddo
+    write(*,'(A,I0,A,ES9.2)') '  edge contact: ', nkept, ' polygons returned, largest area ', amax
+    call check('triangle on a face given to the other cell: polygons returned by the 24 tetrahedra', &
+      real(nkept, R8), 0._R8)
+  end subroutine edge_contact
 
   subroutine check(what, err, tol)
     character(len=*), intent(in) :: what

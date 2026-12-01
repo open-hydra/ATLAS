@@ -376,7 +376,8 @@ contains
   ! the convex polygon poly(:,1:np) in the sense of tri; np = 0 when there is none.
   ! Sutherland-Hodgman over the four planes, with d the distance to the plane: a vertex
   ! with |d| < snap lies on it (d = 0), and a vertex on a plane is inside when the
-  ! plane is inclusive. nu, the unit normal of a triangle of the boundary of the other
+  ! plane is inclusive; a polygon with no vertex beyond a plane on its inner side and
+  ! one beyond it on the outer side leaves only a segment or a point: nothing. nu, the unit normal of a triangle of the boundary of the other
   ! block (out of it), decides a plane parallel to the triangle (|m . nu| > 1 - 1e-9):
   ! inclusive when m . nu > 0, so that a triangle lying on a face between two cells
   ! goes to the cell nu points into. A tetrahedron whose box lies farther than snap
@@ -415,8 +416,9 @@ contains
         if (abs(d(i)) < snap) d(i) = 0.d0
         ins(i) = d(i) > 0.d0 .or. (d(i) == 0.d0 .and. inc)
       end do
-      if (all(ins(1:nc))) cycle
       if (.not. any(ins(1:nc))) return
+      if (.not. any(d(1:nc) > 0.d0) .and. any(d(1:nc) < 0.d0)) return
+      if (all(ins(1:nc))) cycle
       nn = 0
       do i = 1, nc
         j = mod(i, nc) + 1
