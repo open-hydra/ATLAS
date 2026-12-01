@@ -1953,6 +1953,35 @@ set_tests_properties(cut-clip PROPERTIES
     ENVIRONMENT "${_TEST_ENV}"
 )
 
+# ---- common : cut-geometry ---------
+# One block cut by another (src/common/cut_overlap.f90): thirteen pairs (rotated, coarser and finer owner, warped,
+# sheared against walls, axisymmetric wedges, faces on grid planes) with the exact numbers of cut and retired cells,
+# pieces and merged groups, the closure of every cut cell, the volume balance and the donor weights; the donor rule
+# of an owner near an edge of its ghost layer; a box pair against its closed form.
+add_executable(cut_geometry_check common/cut_geometry_check.f90 ${CMAKE_SOURCE_DIR}/src/common/grid.f90
+    ${CMAKE_SOURCE_DIR}/src/common/geometry_intersection.f90 ${CMAKE_SOURCE_DIR}/src/common/cut_overlap.f90)
+target_link_libraries(cut_geometry_check PRIVATE ORION)
+if(USE_OPENMP)
+  find_package(OpenMP REQUIRED COMPONENTS Fortran)
+  target_link_libraries(cut_geometry_check PRIVATE OpenMP::OpenMP_Fortran)
+endif()
+if(USE_TECIO)
+  target_link_libraries(cut_geometry_check PRIVATE -pthread)
+endif()
+set_target_properties(cut_geometry_check PROPERTIES
+    LINKER_LANGUAGE Fortran
+    Fortran_MODULE_DIRECTORY "${CMAKE_Fortran_MODULE_DIRECTORY}/cut_geometry_check"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+target_include_directories(cut_geometry_check BEFORE PRIVATE
+    $<BUILD_INTERFACE:${CMAKE_Fortran_MODULE_DIRECTORY}/cut_geometry_check>
+    $<BUILD_INTERFACE:${CMAKE_Fortran_MODULE_DIRECTORY}>)
+add_test(NAME cut-geometry COMMAND cut_geometry_check)
+set_tests_properties(cut-geometry PROPERTIES
+    LABELS      "BCB;regression"
+    TIMEOUT     120
+    ENVIRONMENT "${_TEST_ENV}"
+)
+
 # ---------------------------------------------------------------------------
 #  MDB : mesh decomposition
 # ---------------------------------------------------------------------------
