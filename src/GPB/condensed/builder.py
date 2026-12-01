@@ -2,7 +2,9 @@ import cantera as ct
 from . import properties as CP_properties
 from . import io as CP_IO
 from ini import *
-from ini.condensed import phase_header_word, CP_read_per_material, CP_read_model_rows
+from ini.condensed import (phase_header_word, CP_read_per_material, CP_refuse_model_words, CP_read_constants,
+                           VAPOUR_COLUMNS)
+from .constants import database_constants, pair_constants
 import os, sys
 from config import setup_cantera_dirs, require_burcat, CEA_TRANS_FILE
 import custom_support
@@ -41,6 +43,7 @@ def build(type,inifile,section,modeling=None):
     # Reading input parameters from INI file
     # ---------------------------------------------------
     # Model definitions, materials, and options
+    CP_refuse_model_words(inifile, section)
     inputModels = CP_read_models(inifile,section)
     inputMat = CP_read_material(inifile,section)
 
@@ -73,7 +76,7 @@ def build(type,inifile,section,modeling=None):
 
     # ---------------------------------------------------
     # T-varying material: a database phase (no cp, or thermo given with cp). Every INI
-    # material in INI order, so groups[i], rho[i], k[i], h0[i] and material_tokens[i] are
+    # material in INI order, so groups[i], rho[i], k[i], h0[i] and the line of constants are
     # the material's own; one the database lacks takes its constant cp, rho, k, h0 from the INI.
     database = thermo_model in THERMO_FILES and (fix_cp is None or thermo_given)
     if database:
@@ -120,17 +123,19 @@ def build(type,inifile,section,modeling=None):
     # T-constant material
     if fix_cp is not None and not database and thermo_model != 'custom':
         print(' -- Found fixed properties materials')
-        fix_h0 = CP_read_enthalpy_datum(inifile, section, len(fix_cp))
-        for i in range(len(fix_cp)):
-            material = Material(name=material_names[i],type='fixed')
+        # one material per name: a single value of cp, rho, k or h0 stands for all of them
+        names = [material_names] if isinstance(material_names, str) else list(material_names)
+        fix_cp, fix_rho, fix_k = (CP_read_per_material(inifile, section, key, len(names)) for key in ('cp', 'rho', 'k'))
+        fix_h0 = CP_read_enthalpy_datum(inifile, section, len(names))
+        if fix_rho is None:
+            raise SystemExit(f"[ERROR] [{section}] rho: give the density of each material (one value per material)")
+        for i, n in enumerate(names):
+            material = Material(name=n,type='fixed')
             material.density = fix_rho[i]
             material.specific_heat = fix_cp[i]
             if fix_h0 is not None:
                 material.h0 = fix_h0[i]
-            try:
-                material.thermal_conductivity = fix_k[i]
-            except:
-                material.thermal_conductivity = 0.0
+            material.thermal_conductivity = fix_k[i] if fix_k is not None else 0.0
             material_group.append(material)
     # ---------------------------------------------------
 
@@ -171,21 +176,29 @@ def build(type,inifile,section,modeling=None):
                                                                      THERMO_FILES[thermo_model])
 
     # ---------------------------------------------------
-    # Per-material solver models: validated here so a bad key fails GPB,
-    # aligned with material_group (its length = number of materials). The
-    # words go after '<name> <groups>' on the material line of
-    # <name>phase.txt, the constants of the burning and breakup models in the
-    # rows of <name>models.txt (the solvers read both).
+    # The constants of the materials, after '<name> <groups>' on their
+    # lines of <name>phase.txt. The section gives them, else the database
+    # or custom.py does; those the vapour columns give are 0 there.
     # ---------------------------------------------------
-    material_tokens = CP_read_material_models(inifile, section, len(material_group))
-    material_tokens, model_rows = CP_read_model_rows(inifile, section, [m.name for m in material_group], groups,
-                                                     material_tokens)
+    dispersed = header.endswith('-dispersed')
+    known, columns = [], []
+    for material in material_group:
+        constants = {}
+        if dispersed and material.type == 'cantera':
+            constants.update(database_constants(material.name, species))
+        elif dispersed and material.type == 'custom':
+            constants.update(material.custom.constants)
+        if material.psat_pair is not None:
+            constants.update(pair_constants(*material.psat_pair, material.name, T1, T2))
+        known.append(constants)
+        columns.append(VAPOUR_COLUMNS if material.psat_pair is not None else {})
+    material_tokens = CP_read_constants(inifile, section, [m.name for m in material_group], groups, dispersed,
+                                        modeling, known, columns)
 
     # ---------------------------------------------------
     # Write materials name and groups number
     # ---------------------------------------------------
     CP_IO.write_basics(type, name, material_group, groups, modeling, material_tokens=material_tokens)
-    CP_IO.write_models(name, model_rows)
 
     # ---------------------------------------------------
     # Build physical and thermal properties

@@ -2288,9 +2288,9 @@ set_tests_properties(CP-fixmat-h0 PROPERTIES
 )
 
 # ---- GPB : CP-fixmat-tokens (per-material key=value tokens on the material line) ------------------
-# Same case as CP-fixmat-dispersed plus `evaporation = CEM` and `alpha-e = 0.5`: the material line must
-# read `AL2O3(L) 1 evaporation=CEM alpha-e=0.5` (IGLOO reads the tokens there). The properties table is
-# unaffected by the keys and stays byte-identical to CP-fixmat-dispersed's.
+# Same case as CP-fixmat-dispersed plus `alpha-e = 0.5`: the material line must hold it, and 0 for every
+# other constant (the solvers read them there). The properties table is unaffected by the key and stays
+# byte-identical to CP-fixmat-dispersed's.
 add_test(
     NAME    CP-fixmat-tokens
     COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/part-phase.txt reference/part-phase.txt && diff fromATLAStoSolver/part-properties.dat reference/part-properties.dat"
@@ -2347,12 +2347,12 @@ set_tests_properties(IG-mixture-cantera PROPERTIES
 # ---- GPB : CP-psat-water (psat-vapour -> Psat column from the database's liquid/vapour pair) -------
 # CP-fixmat-h0's water on 280..380 K plus `psat-vapour = H2O`: the table gains "Psat" [Pa] after
 # "Enthalpy_abs", p_sat = 1e5*exp(-(g_H2O - g_H2O(L))/(R T)) from nasa9.yaml. check_psat.sh holds it to
-# IAPWS at 300 and 350 K; the phase file stays CP-fixmat-h0's (the keys are not material-line tokens). The same pair
+# IAPWS at 300 and 350 K; the line of the phase file holds the boiling point of the pair. The same pair
 # gives "Lv" [J/kg], "Mv" [kg/kmol] and "Cpv" [J/(kg K)] after "Psat": check_vapour.py holds Lv to the slope of the
 # Psat column (Clausius-Clapeyron on every 1-K interval), Mv to the atomic weights, Cpv and Lv to NIST-JANAF.
 add_test(
     NAME    CP-psat-water
-    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/part-phase.txt ../CP-fixmat-h0/reference/part-phase.txt && bash check_psat.sh fromATLAStoSolver/part-properties.dat && python3 -B check_vapour.py fromATLAStoSolver/part-properties.dat && awk -v tol=1e-6 -f ${CMAKE_SOURCE_DIR}/test/numdiff.awk reference/part-properties.dat fromATLAStoSolver/part-properties.dat"
+    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/part-phase.txt reference/part-phase.txt && bash check_psat.sh fromATLAStoSolver/part-properties.dat && python3 -B check_vapour.py fromATLAStoSolver/part-properties.dat && awk -v tol=1e-6 -f ${CMAKE_SOURCE_DIR}/test/numdiff.awk reference/part-properties.dat fromATLAStoSolver/part-properties.dat"
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-psat-water"
 )
 set_tests_properties(CP-psat-water PROPERTIES
@@ -2497,22 +2497,10 @@ set_tests_properties(CP-products-unknown-mech PROPERTIES
     ENVIRONMENT "${_TEST_ENV}"
 )
 
-# ---- GPB : CP-products-evap-no-vapour (refused) -----------------------------------------------
-add_test(
-    NAME    CP-products-evap-no-vapour
-    COMMAND bash -c "set -o pipefail && rm -rf fromATLAStoSolver && ! ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB 2>&1 | tee gpb.log && grep -q 'no vapour species' gpb.log"
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-products-evap-no-vapour"
-)
-set_tests_properties(CP-products-evap-no-vapour PROPERTIES
-    LABELS      "GPB;regression"
-    TIMEOUT     300
-    ENVIRONMENT "${_TEST_ENV}"
-)
-
-# ---- GPB : CP-products-no-reaction (refused) --------------------------------------------------
+# ---- GPB : CP-products-no-reaction (T-burn without a reaction: a warning, and no record) -------------
 add_test(
     NAME    CP-products-no-reaction
-    COMMAND bash -c "set -o pipefail && rm -rf fromATLAStoSolver && ! ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB 2>&1 | tee gpb.log && grep -q 'and no reaction consumes it' gpb.log"
+    COMMAND bash -c "set -o pipefail && rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB 2>&1 | tee gpb.log && grep -q -F 'material A: T-burn = 2791 and no reaction consumes it' gpb.log && grep -q '^material A none' fromATLAStoSolver/part-products.txt"
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-products-no-reaction"
 )
 set_tests_properties(CP-products-no-reaction PROPERTIES
@@ -2569,226 +2557,118 @@ set_tests_properties(CP-products-carry-missing PROPERTIES
     ENVIRONMENT "${_TEST_ENV}"
 )
 
-# ---- GPB : CP-models-two-models (the models file) -------------------------------------------
+# ---- GPB : CP-constants-two-materials (the line of each material holds every constant: a list, a single value for all, 0 where not given) -------------
 add_test(
-    NAME    CP-models-two-models
-    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/part-phase.txt reference/part-phase.txt && diff fromATLAStoSolver/part-models.txt reference/part-models.txt"
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-models-two-models"
+    NAME    CP-constants-two-materials
+    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/part-phase.txt reference/part-phase.txt"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-constants-two-materials"
 )
-set_tests_properties(CP-models-two-models PROPERTIES
+set_tests_properties(CP-constants-two-materials PROPERTIES
     LABELS      "GPB;regression"
     TIMEOUT     300
     ENVIRONMENT "${_TEST_ENV}"
 )
 
-# ---- GPB : CP-models-carry (the models file) --------------------------------------------------
+# ---- GPB : CP-constants-carry (what a drop carries: on the line of the burning material, with yield from its carry reaction) -------------
 add_test(
-    NAME    CP-models-carry
-    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/part-phase.txt reference/part-phase.txt && diff fromATLAStoSolver/part-models.txt reference/part-models.txt"
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-models-carry"
+    NAME    CP-constants-carry
+    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/part-phase.txt reference/part-phase.txt"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-constants-carry"
 )
-set_tests_properties(CP-models-carry PROPERTIES
+set_tests_properties(CP-constants-carry PROPERTIES
     LABELS      "GPB;regression"
     TIMEOUT     300
     ENVIRONMENT "${_TEST_ENV}"
 )
 
-# ---- GPB : CP-models-carry-law (the models file) ----------------------------------------------
+# ---- GPB : CP-constants-vapour (psat-vapour: Lv, Mv and Cpv are columns, 0 on the line, which holds the boiling point of the pair) -------------
 add_test(
-    NAME    CP-models-carry-law
-    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/part-phase.txt reference/part-phase.txt && diff fromATLAStoSolver/part-models.txt reference/part-models.txt"
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-models-carry-law"
+    NAME    CP-constants-vapour
+    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/part-phase.txt reference/part-phase.txt && grep -q Lv fromATLAStoSolver/part-properties.dat"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-constants-vapour"
 )
-set_tests_properties(CP-models-carry-law PROPERTIES
+set_tests_properties(CP-constants-vapour PROPERTIES
     LABELS      "GPB;regression"
     TIMEOUT     300
     ENVIRONMENT "${_TEST_ENV}"
 )
 
-# ---- GPB : CP-models-no-word (the models file) ----------------------------------------------
+# ---- GPB : CP-constants-breakup (the breakup constants, after the others, where they are given; one cp and one rho for three materials) -------------
 add_test(
-    NAME    CP-models-no-word
-    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/part-phase.txt reference/part-phase.txt && diff fromATLAStoSolver/part-models.txt reference/part-models.txt"
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-models-no-word"
+    NAME    CP-constants-breakup
+    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/part-phase.txt reference/part-phase.txt"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-constants-breakup"
 )
-set_tests_properties(CP-models-no-word PROPERTIES
+set_tests_properties(CP-constants-breakup PROPERTIES
     LABELS      "GPB;regression"
     TIMEOUT     300
     ENVIRONMENT "${_TEST_ENV}"
 )
 
-# ---- GPB : CP-models-direct-lv (the models file) --------------------------------------------
+# ---- GPB : CP-constants-breakup-carried (a carried material takes no breakup constant) -------------
 add_test(
-    NAME    CP-models-direct-lv
-    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/part-phase.txt reference/part-phase.txt && diff fromATLAStoSolver/part-models.txt reference/part-models.txt && grep -q Lv fromATLAStoSolver/part-properties.dat"
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-models-direct-lv"
+    NAME    CP-constants-breakup-carried
+    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/part-phase.txt reference/part-phase.txt"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-constants-breakup-carried"
 )
-set_tests_properties(CP-models-direct-lv PROPERTIES
+set_tests_properties(CP-constants-breakup-carried PROPERTIES
     LABELS      "GPB;regression"
     TIMEOUT     300
     ENVIRONMENT "${_TEST_ENV}"
 )
 
-# ---- GPB : CP-models-absent (the models file) -----------------------------------------------
+# ---- GPB : CP-constants-absent (no constant in the section; the models file of an earlier GPB is removed, that of another phase is not) -------------
 add_test(
-    NAME    CP-models-absent
-    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/part-phase.txt reference/part-phase.txt && test ! -e fromATLAStoSolver/part-models.txt"
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-models-absent"
+    NAME    CP-constants-absent
+    COMMAND bash -c "rm -rf fromATLAStoSolver && mkdir fromATLAStoSolver && touch fromATLAStoSolver/part-models.txt fromATLAStoSolver/other-models.txt && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/part-phase.txt reference/part-phase.txt && test ! -e fromATLAStoSolver/part-models.txt && test -e fromATLAStoSolver/other-models.txt"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-constants-absent"
 )
-set_tests_properties(CP-models-absent PROPERTIES
+set_tests_properties(CP-constants-absent PROPERTIES
     LABELS      "GPB;regression"
     TIMEOUT     300
     ENVIRONMENT "${_TEST_ENV}"
 )
 
-# ---- GPB : CP-models-key-not-read (refused) -------------------------------------------------
+# ---- GPB : CP-constants-database (the melting constants of the liquids of the database, against the polynomials of nasa9.yaml; the section wins) -------------
 add_test(
-    NAME    CP-models-key-not-read
-    COMMAND bash -c "set -o pipefail && rm -rf fromATLAStoSolver && ! ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB 2>&1 | tee gpb.log && grep -q 'for material Mg: combustion = direct reads' gpb.log"
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-models-key-not-read"
+    NAME    CP-constants-database
+    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB > gpb.log 2>&1 && { if [ -z \"\${ATLAS_PYTHON:-}\" ] && command -v conda >/dev/null 2>&1; then eval \"\$(conda shell.bash hook)\" && conda activate \"\${ATLAS_CONDA_ENV:-ct-env}\" || exit 1; fi; \"\${ATLAS_PYTHON:-python3}\" -B check.py fromATLAStoSolver/part-phase.txt gpb.log; }"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-constants-database"
 )
-set_tests_properties(CP-models-key-not-read PROPERTIES
+set_tests_properties(CP-constants-database PROPERTIES
     LABELS      "GPB;regression"
     TIMEOUT     300
     ENVIRONMENT "${_TEST_ENV}"
 )
 
-# ---- GPB : CP-models-key-inert (refused) ----------------------------------------------------
+# ---- GPB : CP-constants-custom (the constants of a material of custom.py; the section wins) -------------
 add_test(
-    NAME    CP-models-key-inert
-    COMMAND bash -c "set -o pipefail && rm -rf fromATLAStoSolver && ! ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB 2>&1 | tee gpb.log && grep -q 'for material B: combustion = none reads no constant' gpb.log"
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-models-key-inert"
+    NAME    CP-constants-custom
+    COMMAND bash run.sh ${CMAKE_SOURCE_DIR}/ATLAS.sh
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-constants-custom"
 )
-set_tests_properties(CP-models-key-inert PROPERTIES
+set_tests_properties(CP-constants-custom PROPERTIES
     LABELS      "GPB;regression"
     TIMEOUT     300
     ENVIRONMENT "${_TEST_ENV}"
 )
 
-# ---- GPB : CP-models-no-reader (refused) ----------------------------------------------------
+# ---- GPB : CP-constants-refused (the model keys, the bad values, and the constants that a material cannot take) -------------
 add_test(
-    NAME    CP-models-no-reader
-    COMMAND bash -c "set -o pipefail && rm -rf fromATLAStoSolver && ! ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB 2>&1 | tee gpb.log && grep -q 'no material of this phase names a model that reads it' gpb.log"
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-models-no-reader"
+    NAME    CP-constants-refused
+    COMMAND bash run.sh ${CMAKE_SOURCE_DIR}/ATLAS.sh
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-constants-refused"
 )
-set_tests_properties(CP-models-no-reader PROPERTIES
+set_tests_properties(CP-constants-refused PROPERTIES
     LABELS      "GPB;regression"
     TIMEOUT     300
     ENVIRONMENT "${_TEST_ENV}"
 )
 
-# ---- GPB : CP-models-stale (a models file GPB no longer writes is removed) ------------------
-add_test(
-    NAME    CP-models-stale
-    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB --input burning.ini && test -f fromATLAStoSolver/part-models.txt && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB --input inert.ini && test ! -e fromATLAStoSolver/part-models.txt"
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-models-stale"
-)
-set_tests_properties(CP-models-stale PROPERTIES
-    LABELS      "GPB;regression"
-    TIMEOUT     300
-    ENVIRONMENT "${_TEST_ENV}"
-)
-
-# ---- GPB : CP-models-breakup (the breakup rows: two models, a shared key, NoBreakup) ------------
-add_test(
-    NAME    CP-models-breakup
-    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/part-phase.txt reference/part-phase.txt && diff fromATLAStoSolver/part-models.txt reference/part-models.txt"
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-models-breakup"
-)
-set_tests_properties(CP-models-breakup PROPERTIES
-    LABELS      "GPB;regression"
-    TIMEOUT     300
-    ENVIRONMENT "${_TEST_ENV}"
-)
-
-# ---- GPB : CP-models-breakup-no-word (breakup constants under the model -) -----------------------
-add_test(
-    NAME    CP-models-breakup-no-word
-    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/part-phase.txt reference/part-phase.txt && diff fromATLAStoSolver/part-models.txt reference/part-models.txt"
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-models-breakup-no-word"
-)
-set_tests_properties(CP-models-breakup-no-word PROPERTIES
-    LABELS      "GPB;regression"
-    TIMEOUT     300
-    ENVIRONMENT "${_TEST_ENV}"
-)
-
-# ---- GPB : CP-models-breakup-noburn (combustion = none keeps the breakup row) ---------------------
-add_test(
-    NAME    CP-models-breakup-noburn
-    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/part-phase.txt reference/part-phase.txt && diff fromATLAStoSolver/part-models.txt reference/part-models.txt"
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-models-breakup-noburn"
-)
-set_tests_properties(CP-models-breakup-noburn PROPERTIES
-    LABELS      "GPB;regression"
-    TIMEOUT     300
-    ENVIRONMENT "${_TEST_ENV}"
-)
-
-# ---- GPB : CP-models-breakup-carried (a carried material loses the breakup word) --------------
-add_test(
-    NAME    CP-models-breakup-carried
-    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/part-phase.txt reference/part-phase.txt && diff fromATLAStoSolver/part-models.txt reference/part-models.txt"
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-models-breakup-carried"
-)
-set_tests_properties(CP-models-breakup-carried PROPERTIES
-    LABELS      "GPB;regression"
-    TIMEOUT     300
-    ENVIRONMENT "${_TEST_ENV}"
-)
-
-# ---- GPB : CP-models-breakup-key-not-read (refused) ------------------------------------------------
-add_test(
-    NAME    CP-models-breakup-key-not-read
-    COMMAND bash -c "set -o pipefail && rm -rf fromATLAStoSolver && ! ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB 2>&1 | tee gpb.log && grep -q 'for material A: breakup = TAB reads' gpb.log"
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-models-breakup-key-not-read"
-)
-set_tests_properties(CP-models-breakup-key-not-read PROPERTIES
-    LABELS      "GPB;regression"
-    TIMEOUT     300
-    ENVIRONMENT "${_TEST_ENV}"
-)
-
-# ---- GPB : CP-models-breakup-off (refused) ---------------------------------------------------------
-add_test(
-    NAME    CP-models-breakup-off
-    COMMAND bash -c "set -o pipefail && rm -rf fromATLAStoSolver && ! ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB 2>&1 | tee gpb.log && grep -q 'for material B: breakup = NoBreakup reads no constant' gpb.log"
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-models-breakup-off"
-)
-set_tests_properties(CP-models-breakup-off PROPERTIES
-    LABELS      "GPB;regression"
-    TIMEOUT     300
-    ENVIRONMENT "${_TEST_ENV}"
-)
-
-# ---- GPB : CP-models-breakup-no-reader (refused) -------------------------------------------------
-add_test(
-    NAME    CP-models-breakup-no-reader
-    COMMAND bash -c "set -o pipefail && rm -rf fromATLAStoSolver && ! ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB 2>&1 | tee gpb.log && grep -q 'B1 = 40: no material of this phase names a model that reads it' gpb.log"
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-models-breakup-no-reader"
-)
-set_tests_properties(CP-models-breakup-no-reader PROPERTIES
-    LABELS      "GPB;regression"
-    TIMEOUT     300
-    ENVIRONMENT "${_TEST_ENV}"
-)
-
-# ---- GPB : CP-models-breakup-word (refused) --------------------------------------------------------
-add_test(
-    NAME    CP-models-breakup-word
-    COMMAND bash -c "set -o pipefail && rm -rf fromATLAStoSolver && ! ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB 2>&1 | tee gpb.log && grep -q \"breakup = 'Foo': expected one of\" gpb.log"
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-models-breakup-word"
-)
-set_tests_properties(CP-models-breakup-word PROPERTIES
-    LABELS      "GPB;regression"
-    TIMEOUT     300
-    ENVIRONMENT "${_TEST_ENV}"
-)
-
-# ---- GPB : CP-gen-ice (the generated mass record) -------------------------------------------------------
+# ---- GPB : CP-gen-ice (the generated mass record; its solidification is on in [ICE-Physics], its melting constants are those of the database) -------------
 add_test(
     NAME    CP-gen-ice
-    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/part-products.txt reference/part-products.txt && diff fromATLAStoSolver/part-models.txt reference/part-models.txt"
+    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/part-products.txt reference/part-products.txt && diff fromATLAStoSolver/part-phase.txt reference/part-phase.txt"
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-gen-ice"
 )
 set_tests_properties(CP-gen-ice PROPERTIES
@@ -2797,10 +2677,10 @@ set_tests_properties(CP-gen-ice PROPERTIES
     ENVIRONMENT "${_TEST_ENV}"
 )
 
-# ---- GPB : CP-gen-igloo (the generated mass record) -----------------------------------------------------
+# ---- GPB : CP-gen-igloo (the generated mass record) -------------
 add_test(
     NAME    CP-gen-igloo
-    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/partL-products.txt reference/partL-products.txt && diff fromATLAStoSolver/partE-products.txt reference/partE-products.txt && diff fromATLAStoSolver/partL-models.txt reference/partL-models.txt"
+    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/partL-products.txt reference/partL-products.txt && diff fromATLAStoSolver/partE-products.txt reference/partE-products.txt && diff fromATLAStoSolver/partL-phase.txt reference/partL-phase.txt"
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-gen-igloo"
 )
 set_tests_properties(CP-gen-igloo PROPERTIES
@@ -2809,10 +2689,10 @@ set_tests_properties(CP-gen-igloo PROPERTIES
     ENVIRONMENT "${_TEST_ENV}"
 )
 
-# ---- GPB : CP-gen-carry (the generated mass record) -------------------------------------------------------
+# ---- GPB : CP-gen-carry (the generated mass record of a drop that carries its product too) -------------
 add_test(
     NAME    CP-gen-carry
-    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/partL-products.txt reference/partL-products.txt && diff fromATLAStoSolver/partL-models.txt reference/partL-models.txt"
+    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB && diff fromATLAStoSolver/partL-products.txt reference/partL-products.txt && diff fromATLAStoSolver/partL-phase.txt reference/partL-phase.txt"
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-gen-carry"
 )
 set_tests_properties(CP-gen-carry PROPERTIES
@@ -2845,10 +2725,10 @@ set_tests_properties(CP-gen-no-family PROPERTIES
     ENVIRONMENT "${_TEST_ENV}"
 )
 
-# ---- GPB : CP-gen-no-dgen (refused) ----------------------------------------------------------
+# ---- GPB : CP-gen-no-dgen (a generated mass without d-gen: a warning, as the input of the solver may give it) -------------
 add_test(
     NAME    CP-gen-no-dgen
-    COMMAND bash -c "set -o pipefail && rm -rf fromATLAStoSolver && ! ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB 2>&1 | tee gpb.log && grep -q -F 'give d-gen, the diameter of the generated drops' gpb.log"
+    COMMAND bash -c "set -o pipefail && rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB 2>&1 | tee gpb.log && grep -q -F 'gives no d-gen, the diameter of the generated drops' gpb.log && test -f fromATLAStoSolver/partL-products.txt"
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-gen-no-dgen"
 )
 set_tests_properties(CP-gen-no-dgen PROPERTIES
@@ -2881,10 +2761,10 @@ set_tests_properties(CP-gen-two-phases PROPERTIES
     ENVIRONMENT "${_TEST_ENV}"
 )
 
-# ---- GPB : CP-gen-melt-ice (refused) -----------------------------------------------------------
+# ---- GPB : CP-gen-melt-ice (refused: [ICE-Physics] has no solidification) -------------
 add_test(
     NAME    CP-gen-melt-ice
-    COMMAND bash -c "set -o pipefail && rm -rf fromATLAStoSolver && ! ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB 2>&1 | tee gpb.log && grep -q -F 'Set solidification = on for AL2O3(L) in [GPB-Phase2]' gpb.log"
+    COMMAND bash -c "set -o pipefail && rm -rf fromATLAStoSolver && ! ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB 2>&1 | tee gpb.log && grep -q -F 'Set solidification = on for AL2O3(L) in [ICE-Physics]' gpb.log"
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-gen-melt-ice"
 )
 set_tests_properties(CP-gen-melt-ice PROPERTIES
@@ -2893,10 +2773,10 @@ set_tests_properties(CP-gen-melt-ice PROPERTIES
     ENVIRONMENT "${_TEST_ENV}"
 )
 
-# ---- GPB : CP-gen-melt-igloo (refused) ---------------------------------------------------------
+# ---- GPB : CP-gen-melt-igloo (refused: solidification = off in [ICE-Physics]) -------------
 add_test(
     NAME    CP-gen-melt-igloo
-    COMMAND bash -c "set -o pipefail && rm -rf fromATLAStoSolver && ! ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB 2>&1 | tee gpb.log && grep -q -F 'Set solidification = on for AL2O3(L) in [GPB-Phase3]' gpb.log"
+    COMMAND bash -c "set -o pipefail && rm -rf fromATLAStoSolver && ! ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB 2>&1 | tee gpb.log && grep -q -F 'Set solidification = on for AL2O3(L) in [ICE-Physics]' gpb.log"
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-gen-melt-igloo"
 )
 set_tests_properties(CP-gen-melt-igloo PROPERTIES
@@ -2905,10 +2785,22 @@ set_tests_properties(CP-gen-melt-igloo PROPERTIES
     ENVIRONMENT "${_TEST_ENV}"
 )
 
+# ---- GPB : CP-gen-melt-unknown (a deck that does not configure ICE: a warning) -------------
+add_test(
+    NAME    CP-gen-melt-unknown
+    COMMAND bash -c "set -o pipefail && rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB 2>&1 | tee gpb.log && grep -q -F 'this file does not configure ICE for the phase, so GPB cannot check it' gpb.log && test -f fromATLAStoSolver/partE-products.txt"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-gen-melt-unknown"
+)
+set_tests_properties(CP-gen-melt-unknown PROPERTIES
+    LABELS      "GPB;regression"
+    TIMEOUT     300
+    ENVIRONMENT "${_TEST_ENV}"
+)
+
 # ---- GPB : CP-gen-melt-solid (refused) ---------------------------------------------------------
 add_test(
     NAME    CP-gen-melt-solid
-    COMMAND bash -c "set -o pipefail && rm -rf fromATLAStoSolver && ! ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB 2>&1 | tee gpb.log && grep -q -F 'Name the generated mass by AL2O3(L) with solidification = on, or set Tmax = 2327 or lower' gpb.log"
+    COMMAND bash -c "set -o pipefail && rm -rf fromATLAStoSolver && ! ${CMAKE_SOURCE_DIR}/ATLAS.sh GPB 2>&1 | tee gpb.log && grep -q -F 'Name the generated mass by AL2O3(L) with solidification = on in [ICE-Physics], or set Tmax = 2327 or lower' gpb.log"
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/GPB/CP-gen-melt-solid"
 )
 set_tests_properties(CP-gen-melt-solid PROPERTIES
@@ -3245,6 +3137,19 @@ set_tests_properties(GUI-icgeom PROPERTIES
     TIMEOUT          300
     SKIP_RETURN_CODE 77
     ENVIRONMENT      "${_TEST_ENV}"
+)
+
+# ---- GUI : GUI-gpbconstants (the GUI, GPB, its key registry and custom.py list the same constants; an empty cell of a list keeps its place; a
+# ----       key that chose a model is an error) -------------
+add_test(
+    NAME    GUI-gpbconstants
+    COMMAND bash -c "\"\${ATLAS_PYTHON:-python3}\" -B ${CMAKE_SOURCE_DIR}/GUI/tests/test_gpbconstants.py"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+)
+set_tests_properties(GUI-gpbconstants PROPERTIES
+    LABELS      "GUI;regression"
+    TIMEOUT     300
+    ENVIRONMENT "${_TEST_ENV}"
 )
 
 # ---- GUI : GUI-gpbthermo (the thermo key in the GPB model: the former spellings (model of a real fluid, SP-database) are renamed, each

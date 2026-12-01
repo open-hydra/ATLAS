@@ -1,6 +1,7 @@
 import numpy as np
 import cantera as ct
 from . import io as CP_IO
+from .constants import saturation, normal_boiling_point
 import sys
 import custom_support
 
@@ -35,19 +36,8 @@ def vapour_from_pair(liq, vap, temperatures, material):
     share, outside it the Clausius-Clapeyron line through the nearer end of that range, with dh = h_vap - h_liq taken
     there; Lv = dh/Mv [J/kg] with the dh of the same node, so that d ln p_sat/dT = Lv Mv/(R T^2) on every node; Mv
     [kg/kmol] the vapour's molar mass; Cpv = cp_vap/Mv [J/(kg K)] at T clipped to the vapour's own fit range."""
-    R = ct.gas_constant   # [J/kmol/K]: sp.thermo.h is in J/kmol, sp.thermo.s and sp.thermo.cp in J/kmol/K
-    T_lo = max(liq.thermo.min_temp, vap.thermo.min_temp)
-    T_hi = min(liq.thermo.max_temp, vap.thermo.max_temp)
+    ln_psat, T_lo, T_hi = saturation(liq, vap, material)
     what = f"[ERROR] material {material}, psat pair {liq.name}/{vap.name}"
-    if not T_lo < T_hi:
-        raise SystemExit(f"{what}: the two fits share no temperature range")
-
-    def ln_psat(T):
-        Te = min(max(T, T_lo), T_hi)   # the fits are evaluated inside their common range only
-        dh = vap.thermo.h(Te) - liq.thermo.h(Te)
-        dg = dh - Te * (vap.thermo.s(Te) - liq.thermo.s(Te))
-        return np.log(P_REF_DB) - dg / (R * Te) - dh / R * (1.0 / T - 1.0 / Te), dh, Te
-
     ln_p = np.empty(len(temperatures))
     Lv = np.empty(len(temperatures))
     for i, T in enumerate(temperatures):
@@ -62,14 +52,10 @@ def vapour_from_pair(liq, vap, temperatures, material):
 
     # implied normal boiling point: printed, the one symptom of a wrong isomer
     lo, hi = min(temperatures[0], T_lo), max(temperatures[-1], T_hi)
-    ln_atm = np.log(ct.one_atm)
-    if ln_psat(lo)[0] > ln_atm or ln_psat(hi)[0] < ln_atm:
+    T_nb = normal_boiling_point(ln_psat, lo, hi)
+    if T_nb is None:
         boiling = f"no normal boiling point in {lo:g}-{hi:g} K"
     else:
-        for _ in range(60):
-            mid = 0.5 * (lo + hi)
-            lo, hi = (mid, hi) if ln_psat(mid)[0] < ln_atm else (lo, mid)
-        T_nb = 0.5 * (lo + hi)
         boiling = (f"normal boiling point {T_nb:.2f} K, h_vap - h_liq there "
                    f"{ln_psat(T_nb)[1] / vap.molecular_weight / 1e3:.1f} kJ/kg")
     outside = int(np.count_nonzero((temperatures < T_lo) | (temperatures > T_hi)))

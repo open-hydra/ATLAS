@@ -47,7 +47,9 @@ tool. The tests labelled `tutorial` hold the [Tutorials](../tutorials/index.md):
 | `SP-fixmat` | GPB | `GPB/SP-fixmat` | Fixed-property solid phase with the `solid-bulk` header. |
 | `CP-Tvar-dispersed` | GPB | `GPB/CP-Tvar-dispersed` | A Burcat or Cantera table gives the absolute enthalpy (header `Enthalpy_abs`). |
 | `CP-fixmat-h0` | GPB | `GPB/CP-fixmat-h0` | Fixed `cp` plus `h0` gives `Enthalpy_abs` with h(298.15 K) = h0. |
-| `CP-fixmat-tokens` | GPB | `GPB/CP-fixmat-tokens` | Per-material `key=value` tokens are written on the material line; the properties table does not change. |
+| `CP-fixmat-tokens` | GPB | `GPB/CP-fixmat-tokens` | A constant of a material is written on its line, with 0 for the others; the properties table does not change. |
+| `CP-constants-database` | GPB | `GPB/CP-constants-database` | `T-melt`, `h-fus` and `cp-solid` of the liquids of NASA9, against the polynomials of `nasa9.yaml` evaluated by the test; a value of the section wins, with a warning. |
+| `CP-constants-refused` | GPB | `GPB/CP-constants-refused` | The keys that chose a model, the bad values, a constant that a column of the table gives, and the constants that a material cannot take. |
 | `IG-mixture-cantera` | GPB | `GPB/IG-mixture-cantera` | Frozen air mixture with Cantera transport: the mixture zone of `gas-transport.dat` holds air, not the last pure species. |
 | `CP-Tvar-fallback` | GPB | `GPB/CP-Tvar-fallback` | A material missing from the database (`thermo = Burcat`) takes the `cp`, `rho`, `h0` of the INI, the others keep their tables, and `groups` reach the phase file in order. |
 | `CP-Tvar-missing` | GPB | `GPB/CP-Tvar-missing` | A material the database lacks, given no constants, stops GPB. |

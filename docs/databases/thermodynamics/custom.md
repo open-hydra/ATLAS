@@ -67,7 +67,7 @@ and not with a loop over `T`.
 ## Condensed materials
 
 A solid or a liquid of a [condensed phase](../../user-guide/gpb/condensed-solid.md):
-`CondensedMaterial(name, cp=..., rho=..., k=..., h=..., psat=..., absolute_enthalpy=False)`. Input: the temperature `T`
+`CondensedMaterial(name, cp=..., rho=..., k=..., h=..., psat=..., absolute_enthalpy=False, constants={...})`. Input: the temperature `T`
 [K]. Outputs, each a number or a function of `T`; the material evaluates them as `material.cp(T)`, and so on:
 
 | Output | Gives | Unit | Required | Valid values | Used for | If not defined |
@@ -78,7 +78,8 @@ A solid or a liquid of a [condensed phase](../../user-guide/gpb/condensed-solid.
 | `h(T)` | specific enthalpy | J/kg | no | any | the `Enthalpy` column of dispersed phases, and the `Energy` column of solids (ρ·h) | the integral of `cp` from the first temperature of the table, zero there |
 | `psat(T)` | saturation pressure | Pa | no | > 0 | dispersed phases: the `Psat` column, which a phase has when one of its materials defines `psat` (zeros for the others) | none |
 
-and one datum, `absolute_enthalpy` (default `False`), described [below](#the-enthalpy-datum).
+and two data, both optional: `absolute_enthalpy` (default `False`), described [below](#the-enthalpy-datum), and
+`constants` ([below](#constants)).
 
 ```python
 import numpy as np
@@ -124,6 +125,20 @@ Wax = CondensedMaterial(
 
 One file carries one datum: a phase whose materials do not all have the same `absolute_enthalpy` is refused
 (`condensed materials mix absolute and relative enthalpy data in one phase`).
+
+### Constants
+
+`constants` holds the [constants of a dispersed material](../../user-guide/gpb/condensed-solid.md#constants-of-the-materials),
+in SI units (`vapour-molar-mass` in kg/kmol), for its line of the phase file:
+
+```python
+Oil = CondensedMaterial("Oil", cp=2000.0, rho=800.0,
+                        constants={"latent-heat": 3.0e5, "boiling-temperature": 480.0, "vapour-molar-mass": 142.3})
+```
+
+A value in the section of `input.ini` wins, with a warning when the two differ. A constant of the case rather than of
+the material is refused here: `vapour-mass-fraction`, `X-eff`, `d-stop`, `d-burnout` and `d-gen`. So is a value that is
+not a finite number of 0 or more.
 
 ---
 
@@ -284,7 +299,7 @@ value it returns); the message names the substance, and the temperature of a bad
 | `cp`, `rho` or `psat` not above 0 (or not a number), `k` below 0 | `[ERROR] GPB: custom condensed material Bad: cp(550 K) = 0 is not a valid value (positive)` |
 | a function returns the wrong number of values | `... cp(T) returned 3 value(s) for 301 temperatures` |
 | `cp` or `rho` not given | `... CondensedMaterial 'Foam': give rho(T) (required by CondensedMaterial)` |
-| an output the contract does not have (a misspelt `kk=`) | `... CondensedMaterial 'Foam': kk is not in the contract of CondensedMaterial (it takes cp, rho, k, h, psat, absolute_enthalpy)` |
+| an output the contract does not have (a misspelt `kk=`) | `... CondensedMaterial 'Foam': kk is not in the contract of CondensedMaterial (it takes cp, rho, k, h, psat, absolute_enthalpy, constants)` |
 | a name made twice in one file | `... CondensedMaterial 'Foam': made twice in the same file` |
 | `absolute_enthalpy=True` without `h` | `... CondensedMaterial 'Wax': absolute_enthalpy=True needs h(T), on the formation scale of the databases` |
 | a gas species with neither `nasa7` nor `species` | `... IdealGasSpecies 'N2': give composition and nasa7, or species` |

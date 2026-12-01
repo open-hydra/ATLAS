@@ -40,14 +40,23 @@ All notable changes to ATLAS are listed here. The format follows
   database's other phases of the substance) needs `solidification = on`, or a table that ends below it.
 - New keys: `d-stop`, `d-burnout`, `d-gen`, `T-burn`, `carry`, `carried`, `carried-0`, `residue`, `d-residue`.
 - GPB, a dispersed material's breakup model (`breakup`) and its constants, as rows of `<name>models.txt` for IGLOO.
-  See [the models file](docs/user-guide/gpb/condensed-solid.md#the-constants-of-the-models-namemodelstxt).
+  See [the constants](docs/user-guide/gpb/condensed-solid.md#constants-of-the-materials).
+- Constants from the database: `T-melt`, `h-fus`, `cp-solid` of a liquid, the boiling point of a `psat-vapour` pair,
+  and the `constants` of a material of `custom.py`. The section wins, with a warning when they differ.
+- New keys of a dispersed material: `emissivity`, `latent-heat`, the vapour and boiling constants, `lewis-number`.
 - BCB, `<phase>-delta`: the acceleration length [cm] of injected particles, in place of `kV`; the records `411`/`413`
   (`401`/`403` with delta in field 2). See [Output Files](docs/user-guide/bcb/output.md).
 
 ### Changed
 
+- **Breaking.** GPB writes every constant of a dispersed material on its line of `<name>phase.txt` (0: not given), and
+  no `<name>models.txt`. See [Constants of the materials](docs/user-guide/gpb/condensed-solid.md#constants-of-the-materials).
+- **Breaking.** The keys that chose a model (`evaporation`, `combustion`, `solidification`, `breakup`, ...) stop GPB:
+  the models are chosen in the input of the solver (`[ICE-Physics]` for ICE).
+- **Breaking.** A generated mass that crosses its melting point needs `solidification = on` in `[ICE-Physics]` of the
+  deck. A missing `d-gen`, or burning constants without a reaction, is now a warning.
 - **Breaking.** GPB, the oxide cap is now a carried material, as IGLOO names it: `xi-cap` is `share`; rows of kind
-  `carry` gain `yield` from the carry reaction. See [the models file](docs/user-guide/gpb/condensed-solid.md#the-constants-of-the-models-namemodelstxt).
+  `carry` gain `yield` from the carry reaction. See [the constants](docs/user-guide/gpb/condensed-solid.md#constants-of-the-materials).
 - **Breaking.** A `manifold` section lists its faces by role, `outlet` and `inlet`, instead of `block`/`face`, and
   takes `K`, `rf`, `mdot-ratio`, `p0-ratio`, `dh0`: rewrite it as in [manifold](docs/user-guide/bcb/bc-types.md#manifold).
 - **Breaking.** `burcat.yaml` is no longer distributed: its licence does not allow it in GPL software. Put it in
@@ -82,6 +91,9 @@ All notable changes to ATLAS are listed here. The format follows
 
 ### Fixed
 
+- GPB, constant-property materials: with fewer values of `cp` than materials, those beyond them were left out. A
+  single `cp`, `rho` or `k` now holds for all; any other wrong number stops GPB.
+- GUI: an empty cell in the table of the per-material constants gave its value to the other materials.
 - BCB, `chimera`: donors below `1e-6` of the receiver volume were also dropped below 1e-18 m3, so cells of a few
   micrometres lost theirs. The threshold is relative only; a receiver without volume takes no donor.
 - BCB, `connection`: face centres matched within `1e-7` in mesh units, which joined distinct facelets of

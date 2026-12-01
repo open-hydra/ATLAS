@@ -27,8 +27,9 @@ from . import database, filekeys, gpbmodel, icons
 from .filewidgets import STATE_ICON, STATE_TOKEN, pick_value
 from .gpbdialogs import (AdvancedKeysDialog, ColumnTableDialog, MixtureDialog,
                          pick_from_database)
-from .gpbmodel import (FIXED_GAS_COLUMNS, GAS_SOURCES, GPBPhase,
-                       MODEL_COLUMNS, PHASE_TYPES, join_tokens, split_tokens)
+from .gpbmodel import (CARRY_COLUMNS, CONSTANT_COLUMNS, FIXED_GAS_COLUMNS,
+                       GAS_SOURCES, GPBPhase, PHASE_TYPES, join_tokens,
+                       split_tokens)
 from .tableview import TablesView
 from .widgets import Card, ElidedLabel, clear_layout
 
@@ -906,9 +907,9 @@ class GPBPanel(QWidget):
         tools.addStretch(1)
         if phase.family == "condensed":
             tools.addWidget(kit.button(
-                "Per-material models…", self._edit_models, "sliders",
-                tip="Evaporation, interface, combustion and the other "
-                    "solver models, per material."))
+                "Per-material constants…", self._edit_constants, "sliders",
+                tip="Latent heat, boiling point, burning and melting "
+                    "constants of each material, for the solvers."))
         card.body.addLayout(tools)
         card.body.addWidget(kit.hint(
             "With a database, every material it holds is temperature "
@@ -976,7 +977,7 @@ class GPBPanel(QWidget):
             return
         # Every per-material key, not only the displayed ones: a solid phase
         # hides groups and psat-*, but a loaded deck may still carry them.
-        columns = list(gpbmodel.MATERIAL_COLUMNS) + list(MODEL_COLUMNS)
+        columns = list(gpbmodel.MATERIAL_COLUMNS) + CONSTANT_COLUMNS + CARRY_COLUMNS
         for key, _label in columns:
             if phase.has(key):
                 values = phase.column(key, len(materials))
@@ -987,18 +988,22 @@ class GPBPanel(QWidget):
         self._edited()
         self._rebuild_editor()
 
-    def _edit_models(self):
+    def _edit_constants(self):
         phase = self.current_phase()
         materials = phase.entries()
         if not materials:
             self.shell.warn("No material", "Add a material first.")
             return
+        # what a drop carries is a constant of IGLOO alone
+        columns = CONSTANT_COLUMNS + (
+            [] if phase.get("modeling") == "eulerian" else CARRY_COLUMNS)
         dialog = ColumnTableDialog(
-            self, self.kit, phase, materials, MODEL_COLUMNS,
-            "Per-material solver models",
-            "Written after the material name on its line of <name>phase.txt "
-            "and read by the Lagrangian solver; ATLAS itself ignores them. An "
-            "unset key leaves the solver default in place.")
+            self, self.kit, phase, materials, columns,
+            "Per-material constants",
+            "Written on the line of each material of <name>phase.txt, for the "
+            "solvers; their own input overrides them, and chooses the models "
+            "that use them. An empty cell is not given: the database or "
+            "custom.py gives the value when it has it, else the line holds 0.")
         if dialog.exec() == QDialog.DialogCode.Accepted:
             dialog.apply_to_phase()
             self._edited()

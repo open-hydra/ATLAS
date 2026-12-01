@@ -156,7 +156,7 @@ _T = Quantity("T", "K", "temperature", "positive")
 class CondensedMaterial(Substance):
     """A solid or a liquid of a condensed phase (solid, solid-bulk, condensed/liquid/solid-dispersed).
 
-        CondensedMaterial(name, cp=..., rho=..., k=..., h=..., psat=..., absolute_enthalpy=False)
+        CondensedMaterial(name, cp=..., rho=..., k=..., h=..., psat=..., absolute_enthalpy=False, constants={...})
 
     Input: the temperature T [K]. Outputs, each a number or a function of T:
         cp     specific heat [J/kg/K]                       required
@@ -168,11 +168,22 @@ class CondensedMaterial(Substance):
                Enthalpy_abs) to put the material next to NASA9 or Burcat ones
         psat   saturation pressure [Pa]                     optional, for a dispersed (liquid) material: the Psat
                column
+
+    `constants` is a dictionary of the constants of a dispersed material, as {"T-melt": 2327.0, "h-fus": 1.09e6}: GPB
+    writes them on its line of the phase file, where input.ini does not give its own. Its keys are CONSTANTS, in SI
+    units; the constants of a case rather than of a material (the size of a residue, the oxidiser of the gas, ...) are
+    not among them.
     """
+
+    CONSTANTS = ("emissivity", "latent-heat", "k-liq", "mu-liq", "vapour-molar-mass", "vapour-specific-heat",
+                 "boiling-temperature", "boiling-pressure", "lewis-number", "alpha-e", "q-comb", "T-burn", "K-burn",
+                 "n-burn", "beta-part", "T-ign", "T-melt", "h-fus", "cp-solid", "T-nuc")
 
     category = "condensed"
     absolute_enthalpy = False
-    data = (Quantity("absolute_enthalpy", "-", "True when h is on the formation scale of the databases; default False"),)
+    constants = {}
+    data = (Quantity("absolute_enthalpy", "-", "True when h is on the formation scale of the databases; default False"),
+            Quantity("constants", "SI", "constants of a dispersed material, as {'T-melt': 2327.0}; default none"))
     functions = (
         Function("cp", (_T,), (Quantity("cp", "J/kg/K", "specific heat", "positive"),)),
         Function("rho", (_T,), (Quantity("rho", "kg/m3", "density", "positive"),)),
@@ -189,6 +200,14 @@ class CondensedMaterial(Substance):
         # the default h is zero at the first temperature of the table: it is not on the formation scale
         if self.absolute_enthalpy and "h" not in values and not self._overrides("h"):
             raise TypeError(f"{self.label}: absolute_enthalpy=True needs h(T), on the formation scale of the databases")
+        if not isinstance(self.constants, dict):
+            raise TypeError(f"{self.label}: constants must be a dictionary, as {{'T-melt': 2327.0}}")
+        for key, value in self.constants.items():
+            if key not in self.CONSTANTS:
+                raise TypeError(f"{self.label}: constants: {key!r} is not one of {', '.join(self.CONSTANTS)}")
+            if isinstance(value, bool) or not isinstance(value, (int, float, np.number)) or not np.isfinite(value) \
+                    or value < 0.0:
+                raise ValueError(f"{self.label}: constants: {key} = {value!r} is not a finite number >= 0")
 
     def cp(self, T):
         return self._value("cp", T)

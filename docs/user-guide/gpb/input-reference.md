@@ -71,36 +71,36 @@
 | cp |  |  | no | Fixed specific heat values for condensed materials. |
 | k |  |  | no | Fixed thermal conductivity values for condensed materials. |
 | rho |  |  | no | Density values for condensed materials. |
-| evaporation |  | d2-law,CEM,CEM-B,ASM,TC | no | Per-material override of the global evaporation model. |
-| liquid-conduction |  | ITC,P2T | no | Per-material override of the liquid-side conduction model. |
-| interface |  | VLE,LK | no | Per-material override of the interface model. |
-| boiling |  | clamp,ZGR | no | Per-material override of the boiling branch. |
-| combustion |  | Beckstead,direct,none | no | Burning model of the material: Beckstead (the d^n law) or direct (the d2 law of a drop held at its burning temperature), mutually exclusive with evaporation and breakup; none for a material that does not burn (it overrides the default of the solver section). Absent: no word is written and the solver section decides. A burning material needs its reaction (particle-mechanism). |
-| solidification |  | on,off | no | Solidification of a molten particle with supercooling and recalescence, and melting of a solid particle at T-melt (IGLOO and ICE). |
-| alpha-e |  |  | no | Langmuir-Knudsen evaporation accommodation coefficient (interface=LK). |
-| k-liq |  |  | no | Liquid thermal conductivity [W/m/K] (required if liquid-conduction=P2T). |
-| mu-liq |  |  | no | Liquid viscosity [Pa s] (liquid-conduction=P2T). |
-| K-burn |  |  | no | Beckstead d^n burn-rate coefficient K at X-eff=1 [m^n-burn/s]; required > 0 with combustion=Beckstead. |
-| n-burn |  |  | no | Beckstead burn-law diameter exponent (nominal 1.8, range 1.5-1.8). |
-| X-eff |  |  | no | Effective oxidizer mole fraction C_O2 + 0.6 C_H2O + 0.22 C_CO2; weights K as X-eff (linear) [Beck05]. |
-| beta-part |  |  | no | Heat-partition fraction of q-comb released to the particle (weakly constrained; see theory/combustion). |
-| carry |  | constant,Gallier21 | no | The share of the product a burning drop keeps: constant (share) or the deposition law of Gallier et al. 2021 (IGLOO). Its constants go to the carry row of <name>models.txt, with yield, the kg of the carried material formed per kg burnt, which GPB takes from the carry reaction of particle-mechanism. |
-| share |  |  | no | carry = constant: the part of the product formed that the burning drop keeps, [0, 1] (IGLOO). |
-| carried |  |  | no | The material a burning material carries: the name of a material of this phase with 0 groups, none for a material that carries nothing. Its line carries no key of the burning model; the carry reaction of particle-mechanism makes it. |
+| emissivity |  |  | no | Emissivity of the drops, for the grey-body exchange with the gas. Absent or 0: no radiation. |
+| latent-heat |  |  | no | Latent heat of vaporisation [J/kg] (evaporation, and combustion = direct). Not with psat-vapour, which gives the Lv column. |
+| k-liq |  |  | no | Thermal conductivity of the liquid [W/m/K] (liquid-conduction = P2T). |
+| mu-liq |  |  | no | Viscosity of the liquid [Pa s] (liquid-conduction = P2T). |
+| vapour-molar-mass |  |  | no | Molar mass of the vapour [kg/kmol] (evaporation). Not with psat-vapour, which gives the Mv column. |
+| vapour-specific-heat |  |  | no | Specific heat of the vapour [J/kg/K] (evaporation). Not with psat-vapour, which gives the Cpv column. |
+| boiling-temperature |  |  | no | Boiling temperature [K] at boiling-pressure (evaporation). Absent: the normal boiling point of the psat-vapour pair, where the table holds it. |
+| boiling-pressure |  |  | no | Pressure of boiling-temperature [Pa]. Absent: that of the pair (one atmosphere) where the pair gives boiling-temperature, else 0, the default of the solver. |
+| lewis-number |  |  | no | Lewis number of the vapour in the gas (evaporation). |
+| vapour-mass-fraction |  |  | no | Mass fraction of the vapour in the gas far from the drop (evaporation). |
+| alpha-e |  |  | no | Accommodation coefficient of the Langmuir-Knudsen interface (evaporation). |
+| q-comb |  |  | no | Heat of combustion per unit mass of the material [J/kg], as the burning model uses it: Beckstead heats the particle by beta-part*q-comb*abs(mdot), direct takes it in its transfer number. The heat the gas receives is the reaction heat of particle-mechanism, not this key. |
+| T-burn |  |  | no | Burning temperature [K] of the direct model: the drop burns at it and is held at it. |
+| K-burn |  |  | no | Burn-rate coefficient of the Beckstead model at X-eff = 1 [m^n-burn/s]. |
+| n-burn |  |  | no | Diameter exponent of the Beckstead model (nominal 1.8, range 1.5-1.8). |
+| X-eff |  |  | no | Effective oxidiser mole fraction of the Beckstead model, C_O2 + 0.6 C_H2O + 0.22 C_CO2; weights K-burn linearly [Beck05]. |
+| beta-part |  |  | no | Fraction of q-comb the particle keeps (Beckstead; weakly constrained). |
+| T-ign |  |  | no | Ignition temperature [K] of the Beckstead model: the particle is inert below it. |
+| d-stop |  |  | no | Diameter [m] of the residue a burning drop leaves: below it the drop no longer burns and stays, inert (both models, ICE and IGLOO). Absent or 0: the drop burns out. |
+| d-burnout |  |  | no | Diameter [m] at which a burning drop without residue is removed and handed whole to the gas (ICE and IGLOO). Absent or 0: the bound built into the solvers, a drop mass of 1e-20 kg. |
+| d-gen |  |  | no | Diameter [m] of the generated drops a burning material makes, when its reaction makes a condensed product that is a material of an eulerian phase (the generated mass, born in that ICE family). Absent there: a warning, and the input of the solver must give it. GPB stops when it is given and nothing is generated. |
+| T-melt |  |  | no | Melting temperature [K] (solidification). Absent: that of a liquid (L) of the database. |
+| h-fus |  |  | no | Heat of fusion [J/kg] (solidification). Absent: that of a liquid (L) of the database, at its melting point. |
+| cp-solid |  |  | no | Specific heat of the solid [J/kg/K] (solidification). Absent: that of a liquid (L) of the database, at its melting point. |
+| T-nuc |  |  | no | Nucleation temperature of the supercooled liquid [K] (solidification). Absent or 0: the default of the solver, 0.8*T-melt. |
+| share |  |  | no | Part of the product formed that a burning drop keeps, [0, 1] (IGLOO). |
+| carried |  |  | no | The material a burning drop carries: the name of a material of this phase with 0 groups, none for a material that carries nothing. The carry reaction of particle-mechanism makes it; GPB adds yield, the kg of it formed per kg burnt, to the line (IGLOO). |
 | carried-0 |  |  | no | Carried mass fraction of the injected particle, [0, 1); needs a carried material (IGLOO). |
 | residue |  | on,off | no | on: at burnout the carried mass becomes a parcel of the carried material; off: it is handed to the gas, which needs the release reaction of the carried material in particle-mechanism (IGLOO). |
 | d-residue |  |  | no | Diameter [m] of the residue parcels of a carried material, the mass flow kept; 0: one residue per droplet (IGLOO). |
-| T-ign |  |  | no | Ignition temperature [K]; the particle is inert (mdot=0) below it. |
-| q-comb |  |  | no | Heat of combustion per unit mass of the material [J/kg], as the burning model uses it: Beckstead heats the particle by beta-part*q-comb*abs(mdot), direct takes it in its transfer number. The heat the gas receives is the reaction heat of particle-mechanism, not this key. |
-| d-stop |  |  | no | Diameter [m] of the residue a burning drop leaves: below it the drop no longer burns and stays, inert (both models, ICE and IGLOO). Absent or 0: the drop burns out. |
-| d-burnout |  |  | no | Diameter [m] at which a burning drop without residue is removed and handed whole to the gas (ICE and IGLOO). Absent or 0: the bound built into the solvers, a drop mass of 1e-20 kg. |
-| d-gen |  |  | no | Diameter [m] of the generated drops a burning material makes: required when its reaction makes a condensed product that is a material of an eulerian phase (the generated mass, born in that ICE family), refused otherwise (both models, ICE and IGLOO). |
-| T-burn |  |  | no | Burning temperature [K] of combustion = direct: the drop burns at it and is held at it. Absent: the boiling temperature of the solver section. The latent heat of the model is the Lv column of the properties table (psat-vapour), evaluated at this temperature. |
-| T-melt |  |  | no | Melt temperature [K] (default: alumina). |
-| h-fus |  |  | no | Heat of fusion [J/kg] (solidification). |
-| T-nuc |  |  | no | Nucleation (supercooling) temperature [K]; absent or 0 = 0.8*T-melt. |
-| cp-solid |  |  | no | Solid-phase specific heat [J/kg/K] (solidification). |
-| breakup |  | Pilch-Erdman,Reitz-Diawakar,Reitz-KHRT,TAB,ETAB,NoBreakup | no | Breakup model of the material (IGLOO); its constants go to <name>models.txt, each optional (absent: the default given below). NoBreakup for a material that does not break (it overrides the default of the solver section). Absent: no word is written and the solver section decides. ICE has no breakup model: it ignores the word and a breakup row with a warning; give it to a phase IGLOO solves. |
 | Cd |  |  | no | Pilch-Erdman drag constant (default 1.0). |
 | B |  |  | no | Pilch-Erdman breakup constant (default 0.116). |
 | WeBag |  |  | no | Reitz-Diawakar bag-breakup Weber threshold (default 6). |

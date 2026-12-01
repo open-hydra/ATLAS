@@ -87,14 +87,14 @@ def ensure_output_dir():
 # The products of a run are written into a temporary sibling directory and moved into OUTPATH only when every phase
 # of the deck succeeded; a refusal or a crash leaves nothing behind (the temporary directory is removed); files already
 # present in OUTPATH are never removed (a product of the same name is replaced), but for a file a phase of this run
-# retires: its models file, when the deck gives it no constant any more. The temporary directory is a new one
+# retires: the models file of an earlier GPB, whose constants are now in the phase file. The temporary directory is a new one
 # for every run (.gpb-tmp-<random>): a directory left by a run killed from outside is never reused, so its files never
 # reach OUTPATH.
 FINAL_OUTPATH = OUTPATH
 RETIRED = []
 def retire_output(filename):
-    """A product this run no longer writes: commit_output removes it from FINAL_OUTPATH, so that a solver never reads
-    the file of an earlier deck."""
+    """A product GPB no longer writes: commit_output removes it from FINAL_OUTPATH, so that a solver never meets the
+    file of an earlier run."""
     RETIRED.append(filename)
 
 def stage_output():

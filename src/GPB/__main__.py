@@ -54,6 +54,6 @@ try:
     # the gas species each dispersed material becomes, from the phase files of this run (still staged)
     from condensed.products import write_products_maps
     write_products_maps(inifile, phase_definitions)
-    config.commit_output()   # every phase succeeded: each product replaces its namesake in fromATLAStoSolver/; a retired models file is removed (no other file is touched)
+    config.commit_output()   # every phase succeeded: each product replaces its namesake in fromATLAStoSolver/; the models file of an earlier GPB is removed (no other file is touched)
 finally:
     config.discard_output()  # removes the temporary directory (empty after a successful run)

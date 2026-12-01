@@ -1,12 +1,12 @@
 """Dialogs of the GPB panel.
 
-The dense parts of a phase -- the per-material solver models, the constant
+The dense parts of a phase -- the per-material constants, the constant
 properties of a calorically-perfect gas, a mixture composition, the raw key
 list -- are edited in their own window instead of crowding the phase form.
 Each dialog works on a copy and writes into the phase only on OK.
 
 The two table dialogs put the *keys down the side and the entries across*: a
-phase has a handful of materials or species but up to twenty model keys, so
+phase has a handful of materials or species but some thirty constants, so
 that way round stays readable.
 """
 
