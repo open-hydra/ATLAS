@@ -1964,6 +1964,8 @@ set_tests_properties(cut-clip PROPERTIES
 # The owner measure of G and of H on the thirteen pairs against the reference implementation (1e-6; 1e-4 for G on
 # C0.03, whose reference decides membership on trilinear cells), and a tapered one-cell block measured by its node
 # mean, not its centroid.
+# A right-handed block whose node plane i = 0 is shrunk (its ghost nodes turned over) is cut as right-handed: the
+# frame sign is that of its cells' signed volumes.
 add_executable(cut_geometry_check common/cut_geometry_check.f90 ${CMAKE_SOURCE_DIR}/src/common/grid.f90
     ${CMAKE_SOURCE_DIR}/src/common/geometry_intersection.f90 ${CMAKE_SOURCE_DIR}/src/common/cut_overlap.f90)
 target_link_libraries(cut_geometry_check PRIVATE ORION)
