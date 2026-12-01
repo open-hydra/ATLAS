@@ -55,7 +55,9 @@ program cut_geometry_check
   call geometry('A0e0.5', 130, 45, 480, 80, 8.333333d-2, 1.000000d-1)
   call geometry('A0e1e-6', 130, 45, 480, 105, 8.333333d-2, 1.027040d-1)
   call owner_rule_near_an_edge()
-  call box_pair()
+  call box_pair(0)
+  call box_pair(1)
+  call box_pair(2)
   call tied_partners()
   call inverse_at_large_coordinates()
   call owner_of_a_thin_overlap()
@@ -518,24 +520,39 @@ contains
   ! -------------------------------------------------------------------------------------------------- the box pair
 
   ! G = [0, 2]^3 of 8^3 cells; H = 5^3 cells of 0.1875 on x [0.5625, 1.5] (its x-max face on a grid plane of G),
-  ! y [0.59375, 1.53125], z [0.53125, 1.46875], every face cut: the numbers of the closed form
-  subroutine box_pair()
+  ! y [0.59375, 1.53125], z [0.53125, 1.46875], every face cut: the numbers of the closed form. mirror 1: G's nodes
+  ! numbered from z = 2 down (a left-handed G), 2: H's likewise; the numbers are the same, the partner offsets along
+  ! k of a left-handed G swapped (9 and 9)
+  subroutine box_pair(mirror)
+    integer, intent(in) :: mirror
     type(block_type) :: blk(2)
     type(cut_face_mask_t) :: m105(6), m106(6)
     type(cut_result_t) :: res
     real(8) :: snap, sopen, scut, V
     integer :: hist(8), nret4, nret8, t, g, i, j, k, off(3), noff(4), nclosed, npart
     real(8) :: wmin
+    character(len=40) :: tag
+    tag = 'box pair'
+    if (mirror == 1) tag = 'box pair, left-handed G'
+    if (mirror == 2) tag = 'box pair, left-handed H'
     mesh_cfg%meshType = 3
     mesh_cfg%gc = [2, 2, 2]
     mesh_cfg%delthe = 0.d0
-    call make_block(blk(1), [8, 8, 8], box_map([0.d0, 0.d0, 0.d0], [2.d0, 2.d0, 2.d0]))
-    call make_block(blk(2), [5, 5, 5], box_map([0.5625d0, 0.59375d0, 0.53125d0], [0.9375d0, 0.9375d0, 0.9375d0]))
+    if (mirror == 1) then
+      call make_block(blk(1), [8, 8, 8], box_map([0.d0, 0.d0, 2.d0], [2.d0, 2.d0, -2.d0]))
+    else
+      call make_block(blk(1), [8, 8, 8], box_map([0.d0, 0.d0, 0.d0], [2.d0, 2.d0, 2.d0]))
+    endif
+    if (mirror == 2) then
+      call make_block(blk(2), [5, 5, 5], box_map([0.5625d0, 0.59375d0, 1.46875d0], [0.9375d0, 0.9375d0, -0.9375d0]))
+    else
+      call make_block(blk(2), [5, 5, 5], box_map([0.5625d0, 0.59375d0, 0.53125d0], [0.9375d0, 0.9375d0, 0.9375d0]))
+    endif
     call masks(blk(2)%dim, [.true., .true., .true., .true., .true., .true.], m105)
     call masks(blk(1)%dim, [.false., .false., .false., .false., .false., .false.], m106)
     snap = 1.d-12*min(min_size(blk(1)), min_size(blk(2)))
     call cut_pair(blk, 2, 1, m105, m106, snap, res)
-    call check(res%ierr == 0, 'box pair: cut_pair stopped: '//trim(res%msg))
+    call check(res%ierr == 0, trim(tag)//': cut_pair stopped: '//trim(res%msg))
     if (res%ierr /= 0) return
     V = 0.25d0**3
     sopen = 0.d0
@@ -570,20 +587,20 @@ contains
       if (res%ret(t)%n == 4) nret4 = nret4 + 1
       if (res%ret(t)%n == 8) nret8 = nret8 + 1
     enddo
-    write(*,'(A,6(I0,A),2(ES23.16,A))') '  box pair: class1 ', count(res%cls == 1), ' class2 ', count(res%cls == 2), &
+    write(*,'(A,6(I0,A),2(ES23.16,A))') '  '//trim(tag)//': class1 ', count(res%cls == 1), ' class2 ', count(res%cls == 2), &
       ' groups ', res%ngroup, ' faces ', res%nface, ' (closed ', nclosed, ') pieces ', res%npc, &
       ' sum V_open ', sopen, ' sum V - V_open ', scut, ''
-    write(*,'(A,8I4,A,ES12.5)') '  box pair: donors per 105 ghost (1..8)', hist, ', min weight', wmin
-    call check(count(res%cls == 1) == 82 .and. count(res%cls == 2) == 18, 'box pair: classes (82 cut, 18 retired)')
-    call check(res%ngroup == 42 .and. npart == 42, 'box pair: 42 groups, every partner untouched')
-    call check(all(noff == [9, 9, 12, 12]), 'box pair: partner offsets (0,0,-1) 9, (0,0,1) 9, (-1,0,0) 12, (0,-1,0) 12')
-    call check(res%nface == 171 .and. nclosed == 42, 'box pair: 171 faces, 42 closed')
-    call check(res%npc == 382, 'box pair: 382 pieces')
-    call check(res%nret == 18 .and. nret4 == 6 .and. nret8 == 12, 'box pair: retired donors 4 (6 cells) or 8 (12)')
-    call check(res%n105 == 300 .and. all(hist == [2, 32, 18, 97, 0, 41, 16, 94]), 'box pair: donors per 105 ghost')
-    call check(abs(wmin - 0.0078125d0) <= 1.d-15, 'box pair: smallest 105 weight 1/128')
-    call check(abs(sopen - 0.738525390625d0) <= 2.3d-13*V*82, 'box pair: sum of the open volumes of the cut cells')
-    call check(abs(scut - 0.823974609375d0) <= 2.3d-13*V*100, 'box pair: volume of G inside H')
+    write(*,'(A,8I4,A,ES12.5)') '  '//trim(tag)//': donors per 105 ghost (1..8)', hist, ', min weight', wmin
+    call check(count(res%cls == 1) == 82 .and. count(res%cls == 2) == 18, trim(tag)//': classes (82 cut, 18 retired)')
+    call check(res%ngroup == 42 .and. npart == 42, trim(tag)//': 42 groups, every partner untouched')
+    call check(all(noff == [9, 9, 12, 12]), trim(tag)//': partner offsets (0,0,-1) 9, (0,0,1) 9, (-1,0,0) 12, (0,-1,0) 12')
+    call check(res%nface == 171 .and. nclosed == 42, trim(tag)//': 171 faces, 42 closed')
+    call check(res%npc == 382, trim(tag)//': 382 pieces')
+    call check(res%nret == 18 .and. nret4 == 6 .and. nret8 == 12, trim(tag)//': retired donors 4 (6 cells) or 8 (12)')
+    call check(res%n105 == 300 .and. all(hist == [2, 32, 18, 97, 0, 41, 16, 94]), trim(tag)//': donors per 105 ghost')
+    call check(abs(wmin - 0.0078125d0) <= 1.d-15, trim(tag)//': smallest 105 weight 1/128')
+    call check(abs(sopen - 0.738525390625d0) <= 2.3d-13*V*82, trim(tag)//': sum of the open volumes of the cut cells')
+    call check(abs(scut - 0.823974609375d0) <= 2.3d-13*V*100, trim(tag)//': volume of G inside H')
   end subroutine box_pair
 
   ! ------------------------------------------------------------------------------------------- tied partners
