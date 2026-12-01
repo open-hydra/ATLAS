@@ -129,6 +129,11 @@ contains
         write(*,'(A,I0,A)') ' [ERROR] BC record at line ', il, ' names a block or face the grid does not have'
         ierr = 1; exit
       endif
+      if (h(6) == 105 .or. h(6) == 106) then
+        write(*,'(A,I0,A,I0,A)') ' [ERROR] BC record at line ', il, ' has the cut-overlap type ', h(6), &
+          ' (105/106): MDB cannot split it'
+        ierr = 1; exit
+      endif
 
       np = prop_lines(h(6), dispersed)
       if (h(6) == 102 .or. h(6) == 104) then

@@ -36,6 +36,7 @@ _GAS = {
     0: ("null", []),
     101: ("connection", []), 102: ("chimera", []),
     103: ("multi-solver connection", []), 104: ("multi-solver chimera", []),
+    105: ("cut-overlap, owner", []), 106: ("cut-overlap, cut block", []),
     200: ("axis", []), 201: ("periodic", []),
     300: ("symmetry", []),
     301: ("wall, heat flux", ["q", "ks", "eps"]),
@@ -83,7 +84,7 @@ _DISPERSED.update({
     413: ("inlet, mass flux, speed from delta", ["gp", "delta", "alphap", "betap", "Tp", "rp",
                                                  "sigmap", "distribution", "ds"]),
 })
-INTERFACES = (101, 102, 103, 104, 201)     # not a boundary: a face shared with other cells
+INTERFACES = (101, 102, 103, 104, 105, 106, 201)     # not a boundary: a face shared with other cells
 
 
 def describe_id(bc_id, family="gas"):
@@ -289,7 +290,7 @@ def decode(result, bc_id, payload):
                 pairs.append(("ks", values[-1]))
             return pairs
         return [("payload", " ".join(values))]
-    if bc_id in (102, 104):
+    if bc_id in (102, 104, 105, 106):
         counts = payload[0].split()
         pairs = [("donors, layer 1", counts[0] if counts else "?"),
                  ("donors, layer 2", counts[1] if len(counts) > 1 else "?")]

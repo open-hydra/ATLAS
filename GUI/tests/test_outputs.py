@@ -36,7 +36,7 @@ except ImportError:                     # the GUI needs numpy; its tests say so
     print("numpy is not installed: GUI-outputs skipped")
     sys.exit(77)
 
-from atlasgui import bcfile, runner, tables  # noqa: E402
+from atlasgui import bcfile, bcmodel, runner, tables  # noqa: E402
 
 try:
     from atlasgui import plotview  # noqa: E402
@@ -226,6 +226,31 @@ class TestBoundaryFiles(Case):
         self.assertEqual(len(result.record(1, 2, 0, 0)), 4)          # the chimera donors
         self.assertEqual(bcfile.describe_id(302)[0], "wall, temperature")
         self.assertEqual(bcfile.describe_id(401, "condensed")[1][0], "krho")
+
+    def test_cut_overlap(self):
+        # the owner's cells (105) and the cut block's (106): the donor counts of two layers, then the donors
+        def payload(face, m, n):
+            if face == 1:
+                return 106, ("       2       0\n       2       1       1       1  6.0E-01\n"
+                             "       2       2       1       1  4.0E-01\n")
+            if face == 2:
+                return 105, ("       1       1\n       2       3       1       1  1.0E+00\n"
+                             "       2       3       2       1  1.0E+00\n")
+            return 300, ""
+        result = bcfile.read_bc(self.write("fromATLAStoSolver/bc.txt", self.block_file(payload), dedent=False))
+        self.assertEqual(result.counts(), {105: 2, 106: 2, 300: 18})
+        self.assertEqual(len(result.record(1, 1, 1, 0)), 4)          # the donors
+        self.assertEqual(bcfile.decode(result, 106, result.record(1, 1, 1, 0)[1:]),
+                         [("donors, layer 1", "2"), ("donors, layer 2", "0")])
+        self.assertEqual(bcfile.decode(result, 105, result.record(1, 2, 0, 0)[1:]),
+                         [("donors, layer 1", "1"), ("donors, layer 2", "1")])
+        self.assertEqual(bcfile.describe_id(105)[0], "cut-overlap, owner")
+        self.assertEqual(bcfile.describe_id(106, "condensed")[0], "cut-overlap, cut block")
+        self.assertTrue({105, 106} <= set(bcfile.INTERFACES))
+
+    def test_cut_overlap_keyword(self):
+        # the face keyword of a cut overlap among the BCs a face can take without a section of its own
+        self.assertIn("chimera-cut", bcmodel.KEYWORD_BCS)
 
     def test_dispersed_copies(self):
         # the table of a dispersed phase, once per material and population

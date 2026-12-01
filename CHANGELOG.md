@@ -8,7 +8,8 @@ All notable changes to ATLAS are listed here. The format follows
 ### Added
 
 - `chimera-cut`: a conservative overset coupling. The finer of two overlapping blocks cuts the other; BCB writes
-  `105`/`106` and `<prefix>cut.txt`. See [Block Connectivity](docs/user-guide/bcb/connectivity.md#chimera-cut).
+  `105`/`106` and `<prefix>cut.txt`; MDB refuses such a mesh, `check-bc.py` and the GUI read the records. See
+  [Block Connectivity](docs/user-guide/bcb/connectivity.md#chimera-cut).
 
 ### Fixed
 

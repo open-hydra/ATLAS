@@ -11,7 +11,7 @@ If outputs match, the test objective is considered met.
 
 ## Registered Tests
 
-Every test registered in `test/CMakeLists.txt` (272; `IG-ic-write-failure` only in a build with TecIO), by
+Every test registered in `test/CMakeLists.txt` (273; `IG-ic-write-failure` only in a build with TecIO), by
 tool. The tests labelled `tutorial` hold the [Tutorials](../tutorials/index.md): `ctest -L tutorial` runs them.
 
 | Test name | Tool | Case folder | Main goal |
@@ -216,6 +216,7 @@ tool. The tests labelled `tutorial` hold the [Tutorials](../tutorials/index.md):
 | `three-parents` | MDB | `MDB/three-parents` | The same gate on three parent blocks. |
 | `three-parents-cost` | MDB | `MDB/three-parents-cost` | `objective = cost`: the searched cut predicts a strictly smaller rank time (`Predicted rank time (max)` of MDB's model) than the greedy walk. |
 | `coupled-phases-chimera-ks` | MDB | `MDB/coupled-phases-chimera-ks` | 104 records with roughness: the donors are remapped against the decomposition of the other phase and the roughness is carried through the split. |
+| `MDB-cut-refused` | MDB | `MDB/cut-refused` | A cut-overlap mesh is not split: on two decks of `IG-cut-known-answer` cut by BCB and on a deck of two phases whose second holds the pair, MDB stops (exit 1) on `<prefix>cut.txt` before any grid is read, nothing written, `--sweep` included; once that file is gone, on the first record `105` or `106` (with two phases, after the first phase's map and split grid, and nothing else, are written); `check-bc.py` passes their donors (105 in the interior, 106 in the interior or the first ghost layer across one face of their block) and fails, naming the donor, on a copy with one donor moved out of that range (an edge ghost included). |
 | `manifold-split` | MDB | `MDB/manifold-split` | A manifold (501) record through the split: its payload names no block or cell (group id, role, the group's parameters), so a cut through a manifold face and the two sides on two ranks are accepted and every record is copied verbatim from its parent cell (`check-manifold.py`). |
 | `gsi-melting` | MDB | `MDB/gsi-melting` | A gas-surface record (503) keeps its property line through the split. |
 | `coupled-same-cut` | MDB | `MDB/coupled-same-cut` | `same-cut = true`: a gas and a dispersed phase on the same blocks get one decomposition, their maps identical byte for byte. |
@@ -230,7 +231,7 @@ tool. The tests labelled `tutorial` hold the [Tutorials](../tutorials/index.md):
 | `GUI-icgeom` | GUI | `GUI/tests` | Where the GUI puts the zones of an ICB block on the mesh: on random zone decks over a pure 2-D, an extruded 2-D and a 3-D mesh, along every direction letter, the cells written after each zone, the count of cells no zone writes and the first of them are those ICB reports, and so are the plenum rows of the nozzle decks of the suite and the cells of a zone that a random profile table misses; the state the 3-D view gives every cell is the one ICB writes there, on random decks whose zones each have a pressure of their own, nozzle zones and their plenums at rest included; an interpolated zone takes the turbulence model of its source, and the cells of the other zones without turbulence are those ICB warns about (Spalart-Allmaras) or stops on (k-omega) (numpy, no Qt; skipped without numpy). |
 | `GUI-runner` | GUI | `GUI/tests` | How the GUI runs the tools: the checks before a run (the mesh and the phase files BCB and ICB read, `filelist.txt`, a tool not built, the GUI's errors by stage); `ATLAS ICB` from a shell leaving out the phase file an earlier deck left in `fromATLAStoSolver/`; with PyQt6 the chain, Stop, ICB run as from a shell, GPB then ICB; where each message of a run lands. |
 | `GUI-icfield` | GUI | `GUI/tests` | The initial field read back from ICB, ASCII Tecplot and VTK: the colour scales, every zone on its block, the quantities derived from the bands. |
-| `GUI-outputs` | GUI | `GUI/tests` | What the GUI reads back of GPB and BCB: the tables of every kind of phase, the real-fluid grid, the reactions, the BC id of every face cell, the multigrid levels. |
+| `GUI-outputs` | GUI | `GUI/tests` | What the GUI reads back of GPB and BCB: the tables of every kind of phase, the real-fluid grid, the reactions, the BC id of every face cell, the donor counts of a chimera or a cut-overlap record (105, 106), the multigrid levels. |
 | `GUI-layout` | GUI | `GUI/tests` | The window on simulated laptop screens at three text sizes, offscreen: no widget squeezed below its minimum, no label narrower than its text, no text over text. |
 | `IG-total-conditions` | ICB, BCB | `ICB/IG-total-conditions` | A zone given by `p0`, `T0` and `mach` carries the static T and p of the supersonic inlet (BC 405) given by the same keys, on a variable-cp N2 table; the zones that reach the same flow from `T0` or `T`, by `mach` or by `u`, `v`, `w`, carry the same state to 1e-12, and the speed is `mach` times the speed of sound of the table's cp; `mach` next to `u`, `v`, `w` stops ICB. |
 | `grid-p3d-3D` | BCB + MDB | `MDB/grid-p3d-3D` | A 3D grid given to MDB as a PLOT3D file is split as the same grid in Tecplot. |
