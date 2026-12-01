@@ -1974,6 +1974,8 @@ set_tests_properties(cut-clip PROPERTIES
 # the box pair's closed forms.
 # Aeq0 translated by 1e5 h (the snap and the round-off thresholds times ru = 1.4e3): the same numbers; a pair whose
 # cells are too small for their coordinates (ru above 1e6) refused.
+# One input per stop of the cut an input can reach (closure, covered volume, no partner, no donor for the owner's or
+# the cut block's ghosts, a 106 face beyond the owner), each message compared whole.
 add_executable(cut_geometry_check common/cut_geometry_check.f90 ${CMAKE_SOURCE_DIR}/src/common/grid.f90
     ${CMAKE_SOURCE_DIR}/src/common/geometry_intersection.f90 ${CMAKE_SOURCE_DIR}/src/common/cut_overlap.f90)
 target_link_libraries(cut_geometry_check PRIVATE ORION)
