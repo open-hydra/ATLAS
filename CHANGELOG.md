@@ -5,6 +5,12 @@ All notable changes to ATLAS are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The ghost nodes of the four block edges at i = -1 (`grid.f90`, `extrapolate_nodes`) were wrong in builds by
+  ifx at -O2 and above, ATLAS's release flags included: on a uniform block their x was off by two cells. They
+  feed the volumes, centres and chimera searches of the edge ghost cells. gfortran builds were right.
+
 ## [1.0.0] - 2026-12-09
 
 The first stable release: from 1.0.0 a breaking change raises the major number.

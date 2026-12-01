@@ -442,6 +442,9 @@ contains
     integer, intent(in) :: gc(:)
     integer :: im, jm, km, kl, ku
     integer :: i, j, k, n
+    ! the neighbours of an edge node at i = -1 are copied before the node is formed: ifx at -O2 and above
+    ! computes the one-statement form of these four edges wrong
+    type(vector_nD_type) :: p1, p2, q1, q2
 
     im = self%dim(1); jm = self%dim(2); km = self%dim(3)
 
@@ -505,27 +508,27 @@ contains
     ! Edge 3-1
     i = -1; j = -1
     do k = kl, ku
-      self%node(i,j,k)%c = 0.5*(2d0*self%node(i,j+1,k)%c - self%node(i,j+2,k)%c + &
-                                2d0*self%node(i+1,j,k)%c - self%node(i+2,j,k)%c )
+      p1 = self%node(i,j+1,k); p2 = self%node(i,j+2,k); q1 = self%node(i+1,j,k); q2 = self%node(i+2,j,k)
+      self%node(i,j,k)%c = 0.5*(2d0*p1%c - p2%c + 2d0*q1%c - q2%c)
     enddo
     ! Edge 4-1
     i = -1; j = jm+1
     do k = kl, ku
-      self%node(i,j,k)%c = 0.5*(2d0*self%node(i,j-1,k)%c - self%node(i,j-2,k)%c + &
-                                2d0*self%node(i+1,j,k)%c - self%node(i+2,j,k)%c )
+      p1 = self%node(i,j-1,k); p2 = self%node(i,j-2,k); q1 = self%node(i+1,j,k); q2 = self%node(i+2,j,k)
+      self%node(i,j,k)%c = 0.5*(2d0*p1%c - p2%c + 2d0*q1%c - q2%c)
     enddo
     if (mesh_cfg%meshType>=2) then
       ! Edge 5-1
       i = -1; k = -1
       do j = -1, jm+1
-        self%node(i,j,k)%c = 0.5*(2d0*self%node(i,j,k+1)%c - self%node(i,j,k+2)%c + &
-                                  2d0*self%node(i+1,j,k)%c - self%node(i+2,j,k)%c )
+        p1 = self%node(i,j,k+1); p2 = self%node(i,j,k+2); q1 = self%node(i+1,j,k); q2 = self%node(i+2,j,k)
+        self%node(i,j,k)%c = 0.5*(2d0*p1%c - p2%c + 2d0*q1%c - q2%c)
       enddo
       ! Edge 6-1
       i = -1; k = km+1
       do j = -1, jm+1
-        self%node(i,j,k)%c = 0.5*(2d0*self%node(i,j,k-1)%c - self%node(i,j,k-2)%c + &
-                                  2d0*self%node(i+1,j,k)%c - self%node(i+2,j,k)%c )
+        p1 = self%node(i,j,k-1); p2 = self%node(i,j,k-2); q1 = self%node(i+1,j,k); q2 = self%node(i+2,j,k)
+        self%node(i,j,k)%c = 0.5*(2d0*p1%c - p2%c + 2d0*q1%c - q2%c)
       enddo
     endif
     

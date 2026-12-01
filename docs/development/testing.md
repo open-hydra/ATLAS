@@ -236,6 +236,7 @@ tool. The tests labelled `tutorial` hold the [Tutorials](../tutorials/index.md):
 | `coupled-phases-ks` | BCB + MDB | `MDB/coupled-phases-ks` | `coupled-phases` with a uniform roughness `ks` on the gas connection: MDB carries it through the split; the solid files are unchanged. |
 | `coupled-phases-ksfile` | BCB + MDB | `MDB/coupled-phases-ksfile` | The same interface with a real-fluid gas and `ks` read from a file along x: each 103 record gets the value at its own centre. |
 | `cell-volume` | BCB, ICB, STB | `common` | The cell volume of `grid.f90` (`compute_volume`, the program `cell_volume_check`) is the trilinear volume of the solvers, against a Gauss quadrature of the Jacobian, to 1e-12: on 1200 twisted cells; on a block of jittered nodes inside a box, whose volumes sum to the box to 1e-13, and its mirror image (left-handed), whose volumes are the same; on plane-faced cells (affine, frustum, wedge) against their closed forms, to 1e-13; zero on a flat cell. |
+| `ghost-nodes` | BCB, ICB, STB | `common` | The ghost nodes of `grid.f90` (`extrapolate_nodes`, the program `ghost_node_check`): on a uniform block and on a stretched and sheared one, whose coordinates are sums of one function of each index, every ghost node of both layers on every face, edge and corner equals its closed form (the linear continuation of each function), exactly on the uniform block and to 6.3e-14 of the extent on the other. |
 
 ## Test Families And Their Intent
 

@@ -1895,6 +1895,33 @@ set_tests_properties(cell-volume PROPERTIES
     ENVIRONMENT "${_TEST_ENV}"
 )
 
+# ---- common : ghost-nodes -------------
+# The ghost nodes of src/common/grid.f90 (extrapolate_nodes) on blocks whose coordinates are sums of one function of
+# each index, where every ghost node of every face, edge and corner has a closed form: a uniform block, and a
+# stretched and sheared one.
+add_executable(ghost_node_check common/ghost_node_check.f90 ${CMAKE_SOURCE_DIR}/src/common/grid.f90)
+target_link_libraries(ghost_node_check PRIVATE ORION)
+if(USE_OPENMP)
+  find_package(OpenMP REQUIRED COMPONENTS Fortran)
+  target_link_libraries(ghost_node_check PRIVATE OpenMP::OpenMP_Fortran)
+endif()
+if(USE_TECIO)
+  target_link_libraries(ghost_node_check PRIVATE -pthread)
+endif()
+set_target_properties(ghost_node_check PROPERTIES
+    LINKER_LANGUAGE Fortran
+    Fortran_MODULE_DIRECTORY "${CMAKE_Fortran_MODULE_DIRECTORY}/ghost_node_check"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+target_include_directories(ghost_node_check BEFORE PRIVATE
+    $<BUILD_INTERFACE:${CMAKE_Fortran_MODULE_DIRECTORY}/ghost_node_check>
+    $<BUILD_INTERFACE:${CMAKE_Fortran_MODULE_DIRECTORY}>)
+add_test(NAME ghost-nodes COMMAND ghost_node_check)
+set_tests_properties(ghost-nodes PROPERTIES
+    LABELS      "BCB;ICB;STB;regression"
+    TIMEOUT     60
+    ENVIRONMENT "${_TEST_ENV}"
+)
+
 # ---------------------------------------------------------------------------
 #  MDB : mesh decomposition
 # ---------------------------------------------------------------------------
