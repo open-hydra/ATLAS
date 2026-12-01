@@ -606,6 +606,7 @@ contains
               end associate
             enddo
             deallocate(fmark)
+            call shared_cells(p1, p2, X)
           enddo
         enddo
         ! node mean inside two partners
@@ -665,6 +666,63 @@ contains
         enddo
       enddo
     end subroutine check_across_pairs
+
+    ! Two pairs cutting X (p1 before p2): no cell of X is cut, retired or a group member in both, nor a donor of one's
+    ! 105 ghosts and cut, retired or a group member in the other (a retired cell is itself interpolated, a merged
+    ! cell stands for its group); a donor of both is an active cell and is legal
+    subroutine shared_cells(p1, p2, X)
+      integer, intent(in) :: p1, p2, X
+      integer, allocatable :: dm1(:,:,:), dm2(:,:,:)
+      character(len=16) :: r1, r2
+      integer :: i, j, k
+      allocate(dm1(blk(X)%dim(1), blk(X)%dim(2), blk(X)%dim(3)), dm2(blk(X)%dim(1), blk(X)%dim(2), blk(X)%dim(3)))
+      call mark_cut_donors(pairs(p1), X, dm1)
+      call mark_cut_donors(pairs(p2), X, dm2)
+      do k = 1, blk(X)%dim(3); do j = 1, blk(X)%dim(2); do i = 1, blk(X)%dim(1)
+        r1 = cell_role(pairs(p1)%res, dm1, i, j, k)
+        r2 = cell_role(pairs(p2)%res, dm2, i, j, k)
+        if (r1 == '' .or. r2 == '' .or. (r1 == 'a donor' .and. r2 == 'a donor')) cycle
+        write(t,'(A,I0,A,I0,A,I0,A,3(I0,A),I0,A)') '[ERROR] chimera-cut: block ', X, ' is cut by blocks ', &
+          pairs(p1)%H, ' and ', pairs(p2)%H, ': cell (', i, ', ', j, ', ', k, ') of block ', X, ' is '//trim(r1)// &
+          ' in the first pair and '//trim(r2)//' in the second: two cut overlaps of one block must not share cells'
+        call refuse(t)
+      enddo; enddo; enddo
+      deallocate(dm1, dm2)
+    end subroutine shared_cells
+
+    ! cells of X (the cut block of q) that are donors of q's 105 ghosts
+    subroutine mark_cut_donors(q, X, mark)
+      type(pair_t), intent(in) :: q
+      integer, intent(in) :: X
+      integer, intent(out) :: mark(:,:,:)
+      integer :: e2, l, v(3)
+      mark = 0
+      do e2 = 1, q%res%n105
+        associate (fl => q%res%f105(e2))
+          do l = 1, fl%n
+            v = fl%d(:,l)
+            if (any(v < 1) .or. any(v > blk(X)%dim)) cycle
+            mark(v(1), v(2), v(3)) = 1
+          enddo
+        end associate
+      enddo
+    end subroutine mark_cut_donors
+
+    ! what cell (i, j, k) of the cut block is to a pair: cut, retired, a group member (a partner), a 105 donor, or ''
+    character(len=16) function cell_role(r, dm, i, j, k)
+      type(cut_result_t), intent(in) :: r
+      integer, intent(in) :: dm(:,:,:), i, j, k
+      cell_role = ''
+      if (r%cls(i,j,k) == 1) then
+        cell_role = 'cut'
+      elseif (r%cls(i,j,k) == 2) then
+        cell_role = 'retired'
+      elseif (r%grp(i,j,k) > 0) then
+        cell_role = 'a partner'
+      elseif (dm(i,j,k) > 0) then
+        cell_role = 'a donor'
+      endif
+    end function cell_role
 
     ! cells of X (the owner of q) that q uses: 1 behind a 105 facelet, 2 a donor of a 106 ghost or a retired cell
     subroutine mark_owner_cells(q, X, mark)

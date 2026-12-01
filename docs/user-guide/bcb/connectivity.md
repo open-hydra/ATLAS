@@ -199,8 +199,10 @@ BCB stops, naming the block, face or cell, when:
   the cut (an overlap narrower than two owner cells), or the cut block's ghost cells or retired cells find no donor in
   the owner;
 - a cut cell has less than half of its volume open and no neighbour free to merge with;
-- a block cut by two owners has a face between cells of both cuts, or a block cut by one block and owner of its
-  overlap with another uses the same cells in both (two cut overlaps of one block must not share cells);
+- a block cut by two owners has a face between cells of both cuts, or a cell cut, retired or merged in both cuts,
+  or in one cut and a donor of the other owner's ghost cells (a donor of both is legal); or a block cut by one block
+  and owner of its overlap with another uses the same cells in both (two cut overlaps of one block must not share
+  cells);
 - a cell of a pair is flat or inverted: its signed volume (the sum over its 24 tetrahedra) is not above `1e-12` of
   the cube of its node-box diagonal;
 - the cells of a pair are too small for their coordinates in double precision (`ru` above `1e6`);
