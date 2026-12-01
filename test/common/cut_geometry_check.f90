@@ -3,7 +3,8 @@
 !> with the exact numbers of cut cells, retired cells, pieces and merged groups, the closure of every cut cell, the
 !> volume balance, the bounds of the open volumes, the merging rules and the donor weights; the donor rule of an
 !> owner on a target near an edge of its ghost layer; a box pair whose every number has a closed form; a box pair
-!> whose corner cells score two partners exactly alike; the trilinear inverse among large coordinates.
+!> whose corner cells score two partners exactly alike; the trilinear inverse among large coordinates; the owner of
+!> an overlap thinner than half a cell of one block.
 program cut_geometry_check
   use grid_mod, only: block_type, mesh_cfg
   use intersection_mod, only: hexCentroid24, norm
@@ -45,6 +46,7 @@ program cut_geometry_check
   call box_pair()
   call tied_partners()
   call inverse_at_large_coordinates()
+  call owner_of_a_thin_overlap()
 
   if (nfail > 0) then
     write(*,'(A,I0,A)') 'cut-geometry: ', nfail, ' check(s) FAILED'
@@ -592,5 +594,24 @@ contains
     ! measured 2.3e-12 of a cell (ifx), x 100
     call check(err <= 2.3d-10, 'inverse at large coordinates: weights do not reproduce the target')
   end subroutine inverse_at_large_coordinates
+
+  ! ------------------------------------------------------------------------------------------ owner of a thin overlap
+
+  ! A = [0, 1]^3 of 4^3 cells (0.25), B = [0.9, 1.9] x [0, 1]^2 of 10^3 cells (0.1): the overlap x in [0.9, 1] holds
+  ! the node means of B's first layer of cells and none of A's. B is measured 0.1; A, with no cell inside B, is not
+  ! measured, so the finer B owns
+  subroutine owner_of_a_thin_overlap()
+    type(block_type) :: blk(2)
+    real(8) :: hA, hB
+    mesh_cfg%meshType = 3
+    mesh_cfg%gc = [2, 2, 2]
+    mesh_cfg%delthe = 0.d0
+    call make_block(blk(1), [4, 4, 4], box_map([0.d0, 0.d0, 0.d0], [1.d0, 1.d0, 1.d0]))
+    call make_block(blk(2), [10, 10, 10], box_map([0.9d0, 0.d0, 0.d0], [1.d0, 1.d0, 1.d0]))
+    call owner_measure(blk, 1, 2, 1.d-13, hA, hB)
+    write(*,'(A,ES12.5,A,ES12.5)') '  owner of a thin overlap: h of A ', hA, ', of B ', hB
+    call check(abs(hB - 0.1d0) <= 1.d-15, 'owner of a thin overlap: B not measured 0.1')
+    call check(hA > hB, 'owner of a thin overlap: A, with no cell inside B, measured below B')
+  end subroutine owner_of_a_thin_overlap
 
 end program cut_geometry_check
