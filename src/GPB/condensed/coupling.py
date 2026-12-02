@@ -407,7 +407,7 @@ def _write_one(ini, phase, gas_section, gprefix, gas_W, gens, fusion, homes, ice
                                      ("" if kind == 'combustion' else f" ({kind})"))
                 done.add((fuel, kind))
                 work.append((ORDER[kind], kind, fuel, made[0] if made else None, eq, lhs, rhs, oxid, where))
-            if oxid and 'combustion' not in kinds:
+            if oxid and 'combustion' not in kinds and 'carry' not in kinds:
                 raise SystemExit(f"{where}: oxidisers set the rate at which a material burns, and this is the "
                                  f"{' and '.join(kinds)} reaction of {fuel}: give them with its combustion reaction")
         for _, kind, fuel, prod, eq, lhs, rhs, oxid, where in sorted(work, key=lambda t: t[0]):
@@ -468,7 +468,9 @@ def _write_one(ini, phase, gas_section, gprefix, gas_W, gens, fusion, homes, ice
                 gen_of[fuel] = prod
                 print(f" -- {prod}: the generated mass of {fuel}, born in the phase {gens[prod][0].rstrip('-') or '-'}"
                       + ("" if ice else ", which ICE must solve (no [ICE-Parameters] phase here)"))
-            ox = _oxidisers(oxid, comp.get(fuel), gas_W, where, gas_list, gas_section) if kind == 'combustion' else []
+            # the oxidisers go with the combustion reaction; a drop that keeps all it forms has only its carry reaction
+            burns_here = kind == 'combustion' or (kind == 'carry' and carried_of.get(fuel) not in gens)
+            ox = _oxidisers(oxid, comp.get(fuel), gas_W, where, gas_list, gas_section) if burns_here else []
             records[fuel].append((kind, hf, terms, ox, product, eq))
             if kind == 'carry':
                 yields[fuel] = nu_prod
@@ -490,11 +492,17 @@ def _write_one(ini, phase, gas_section, gprefix, gas_W, gens, fusion, homes, ice
         # a single value stands for every material: it says that a material burns only where none has a reaction
         burning = [k for k in ('T-burn', 'K-burn') if _given(tok.get(k))
                    and (CP_is_list(ini, sec, k) or not any(kind == 'combustion' for _, kind in done))]
-        if burning and (m, 'combustion') not in done:
+        if burning and (m, 'combustion') not in done and (m, 'carry') not in done:
             print(f" [WARNING] [{sec}] material {m}: {burning[0]} = {tok[burning[0]]} and no reaction consumes it: "
                   "no combustion reaction is written, and hydra-MI2 stops if the material burns. Give "
                   f"particle-mechanism = <stem>, the file of the reaction '{m} [+ gas species] => gas species'. Every "
                   f"gas species of it must be a species of the gas phase ({gas_list})")
+        burns_by = [r for r in records.get(m, []) if r[0] in ('combustion', 'carry')]
+        if _given(tok.get('K-burn')) and len(gas_W) > 1 and burns_by and not any(r[3] for r in burns_by):
+            print(f" [WARNING] [{sec}] material {m}: K-burn = {tok['K-burn']} and its reaction names no oxidiser: "
+                  "Beckstead burns at K-burn X, X the oxidiser of the gas around the drops, and hydra stops when the "
+                  "gas has several species and the reaction no oxidiser. Give the reaction "
+                  "oxidisers: {<species>: <weight>}")
         if m in gen_of and not _given(tok.get('d-gen')):
             print(f" [WARNING] [{sec}] material {m}: its reaction makes the generated mass {gen_of[m]}, born in an "
                   f"ICE family, and [{sec}] gives no d-gen, the diameter of the generated drops: the input of the "

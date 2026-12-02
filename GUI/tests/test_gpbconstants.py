@@ -51,7 +51,7 @@ class SameLists(unittest.TestCase):
     def test_custom_materials_take_the_constants_of_a_material_not_those_of_a_case(self):
         custom = literal("database/thermo/custom_classes.py", "CONSTANTS")
         self.assertEqual([k for k in CONSTANTS if k not in custom],
-                         ["vapour-mass-fraction", "X-eff", "d-stop", "d-burnout", "d-gen"])
+                         ["d-stop", "d-burnout", "d-gen"])
         self.assertEqual([k for k in custom if k not in CONSTANTS], [])
 
 

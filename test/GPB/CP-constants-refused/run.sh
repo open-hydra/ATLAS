@@ -28,6 +28,9 @@ done
 refuses 'interface = LK' 'for ICE, evaporation-interface of [ICE-Physics]'
 refuses 'breakup = TAB'  'it is a model of IGLOO alone'
 refuses 'carry = constant' 'it is a model of IGLOO alone'
+# a constant that was removed: the gas around the drops gives it
+refuses 'vapour-mass-fraction = 0' "vapour-mass-fraction was removed: the vapour in the gas around the drops is the gas's own"
+refuses 'X-eff = 0.5'              'X-eff was removed: Beckstead takes the oxidiser of the gas around the drops'
 # the values
 refuses 'T-melt = warm 2327'   "T-melt = 'warm 2327': expected real number(s)"
 refuses 'T-melt = -1 2327'     'T-melt = -1 2327: expected finite numbers >= 0'

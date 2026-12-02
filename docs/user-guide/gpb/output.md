@@ -208,7 +208,8 @@ A material has at most one reaction per process, and no reaction when it only ex
 
 #### Oxidisers
 
-Only a `combustion` reaction has `oxidiser` lines. GPB takes them from the reaction file:
+A `combustion` reaction has the `oxidiser` lines, and so does a `carry` reaction with no `combustion` reaction beside
+it: a drop that keeps all the oxide it forms. GPB takes them from the reaction file:
 
 ```yaml
 reactions:
@@ -217,7 +218,9 @@ reactions:
 ```
 
 For aluminium, GPB knows them: O2 1, H2O 0.6 and CO2 0.22 (Beckstead, 2005), each when the gas has it. `oxidisers` in
-the reaction file replaces them.
+the reaction file replaces them. hydra burns a Beckstead material at `K-burn` X, X the weighted oxidiser of the local
+gas: GPB warns when a material gives `K-burn` and its reaction no oxidiser in a gas of several species, which hydra
+refuses.
 
 ## Pyrolysis-Gas Tables
 

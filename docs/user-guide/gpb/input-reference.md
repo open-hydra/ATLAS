@@ -79,13 +79,11 @@
 | boiling-temperature |  |  | no | Boiling temperature [K] at boiling-pressure (evaporation). Absent: the normal boiling point of the psat-vapour pair, where the table holds it. |
 | boiling-pressure |  |  | no | Pressure of boiling-temperature [Pa]. Absent: that of the pair (one atmosphere) where the pair gives boiling-temperature, else 0, the default of the solver. |
 | lewis-number |  |  | no | Lewis number of the vapour in the gas (evaporation). |
-| vapour-mass-fraction |  |  | no | Mass fraction of the vapour in the gas far from the drop (evaporation). |
 | alpha-e |  |  | no | Accommodation coefficient of the Langmuir-Knudsen interface (evaporation). |
 | q-comb |  |  | no | Heat of combustion per unit mass of the material [J/kg], as the burning model uses it: Beckstead heats the particle by beta-part*q-comb*abs(mdot), direct takes it in its transfer number. The heat the gas receives is the reaction heat of particle-mechanism, not this key. |
 | T-burn |  |  | no | Burning temperature [K] of the direct model: the drop burns at it and is held at it. |
-| K-burn |  |  | no | Burn-rate coefficient of the Beckstead model at X-eff = 1 [m^n-burn/s]. |
+| K-burn |  |  | no | Burn-rate coefficient of the Beckstead model in pure oxidiser, X = 1 [m^n-burn/s]: the drops burn at K-burn X, X the effective oxidiser mole fraction of the gas around them [Beck05]. |
 | n-burn |  |  | no | Diameter exponent of the Beckstead model (nominal 1.8, range 1.5-1.8). |
-| X-eff |  |  | no | Effective oxidiser mole fraction of the Beckstead model, C_O2 + 0.6 C_H2O + 0.22 C_CO2; weights K-burn linearly [Beck05]. |
 | beta-part |  |  | no | Fraction of q-comb the particle keeps (Beckstead; weakly constrained). |
 | T-ign |  |  | no | Ignition temperature [K] of the Beckstead model: the particle is inert below it. |
 | d-stop |  |  | no | Diameter [m] of the residue a burning drop leaves: below it the drop no longer burns and stays, inert (both models, ICE and IGLOO). Absent or 0: the drop burns out. |

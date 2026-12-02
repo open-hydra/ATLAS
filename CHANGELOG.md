@@ -118,6 +118,7 @@ All notable changes to ATLAS are listed here. The format follows
 
 ### Removed
 
+- **Breaking.** The constants `vapour-mass-fraction` and `X-eff`: hydra gives the solvers the gas's; GPB stops on them.
 - `sp_custom.py` and `burcat.yaml` (see above), and a duplicated list in the GPB input registry.
 - **Breaking.** `ATLAS BCB-GUI`, `GUI/BCB_GUI.py` and the GUI's `--stage` option: the GUI is one program.
 - ORION's Python package from `ct-env`: run `conda activate ct-env && pip uninstall ORION`.

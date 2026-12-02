@@ -73,8 +73,8 @@ def phase_header_word(type):
 MATERIAL_CONSTANTS = {
   'Phase': ('emissivity', 'latent-heat', 'k-liq', 'mu-liq'),
   'Evaporation': ('vapour-molar-mass', 'vapour-specific-heat', 'boiling-temperature', 'boiling-pressure',
-                  'lewis-number', 'vapour-mass-fraction', 'alpha-e'),
-  'Combustion': ('q-comb', 'T-burn', 'K-burn', 'n-burn', 'X-eff', 'beta-part', 'T-ign', 'd-stop', 'd-burnout',
+                  'lewis-number', 'alpha-e'),
+  'Combustion': ('q-comb', 'T-burn', 'K-burn', 'n-burn', 'beta-part', 'T-ign', 'd-stop', 'd-burnout',
                  'd-gen'),
   'Solidification': ('T-melt', 'h-fus', 'cp-solid', 'T-nuc'),
 }
@@ -86,7 +86,15 @@ BREAKUP_KEYS = ('Cd', 'B', 'WeBag', 'Cb', 'Cstrip', 'Cs', 'B0', 'B1', 'Ctau', 'C
 # The constants that are words, with the value that stands for "not given" (the reals: 0)
 WORD_CONSTANTS = {'carried': 'none', 'residue': 'off'}
 # The constants whose 0 a user may mean as a value: on the line it is "not given"
-ZERO_MEANS_SOMETHING = ('vapour-specific-heat', 'vapour-mass-fraction', 'q-comb', 'beta-part')
+ZERO_MEANS_SOMETHING = ('vapour-specific-heat', 'q-comb', 'beta-part')
+# Constants that were removed, and why: the gas around the drops gives them, cell by cell
+REMOVED_CONSTANTS = {
+  'vapour-mass-fraction': 'the vapour in the gas around the drops is the gas\'s own: hydra gives each solver the '
+                          'local value, a solver alone takes a dry gas',
+  'X-eff': 'Beckstead takes the oxidiser of the gas around the drops (the oxidiser weights of the reaction, in the '
+           'coupling file); a solver alone takes X = 1. K-burn is the rate in pure oxidiser: multiply a K-burn tuned '
+           'with X-eff by it',
+}
 # The columns psat-vapour adds to the table, as the constants they replace
 VAPOUR_COLUMNS = {'latent-heat': 'Lv', 'vapour-molar-mass': 'Mv', 'vapour-specific-heat': 'Cpv'}
 # The former keys that chose a model -> the key of [ICE-Physics], None for a model of IGLOO alone
@@ -111,7 +119,11 @@ def _per_material(ini_file, section, key, nmat):
 
 
 def CP_refuse_model_words(ini_file, section):
-  """Stops on a key that chose a model in this section: ignored, it would change the run without a word."""
+  """Stops on a key that chose a model in this section, or a constant that was removed: ignored, either would change
+  the run without a word."""
+  for key, why in REMOVED_CONSTANTS.items():
+    if get(ini_file, section, key, str) is not None:
+      raise SystemExit(f"[ERROR] [{section}] {key} was removed: {why}. Remove the key")
   for key, ice in MODEL_WORDS.items():
     if get(ini_file, section, key, str) is None:
       continue

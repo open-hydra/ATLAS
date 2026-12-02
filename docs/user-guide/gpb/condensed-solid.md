@@ -228,8 +228,8 @@ The melting constants come from the database.
 | Group | Constants, in the order of the line |
 |---|---|
 | Phase | `emissivity`, `latent-heat` [J/kg], `k-liq` [W/m/K], `mu-liq` [Pa s] |
-| Evaporation | `vapour-molar-mass` [kg/kmol], `vapour-specific-heat` [J/kg/K], `boiling-temperature` [K], `boiling-pressure` [Pa], `lewis-number`, `vapour-mass-fraction`, `alpha-e` |
-| Combustion | `q-comb` [J/kg], `T-burn` [K], `K-burn` [m^n-burn/s], `n-burn`, `X-eff`, `beta-part`, `T-ign` [K], `d-stop` [m], `d-burnout` [m], `d-gen` [m] |
+| Evaporation | `vapour-molar-mass` [kg/kmol], `vapour-specific-heat` [J/kg/K], `boiling-temperature` [K], `boiling-pressure` [Pa], `lewis-number`, `alpha-e` |
+| Combustion | `q-comb` [J/kg], `T-burn` [K], `K-burn` [m^n-burn/s], `n-burn`, `beta-part`, `T-ign` [K], `d-stop` [m], `d-burnout` [m], `d-gen` [m] |
 | Solidification | `T-melt` [K], `h-fus` [J/kg], `cp-solid` [J/kg/K], `T-nuc` [K] |
 
 Density, specific heat and enthalpy are columns of `<name>properties.dat`, never constants. What each constant means
@@ -240,9 +240,12 @@ a material that has no value. GPB stops on a value that is not a finite number o
 values.
 
 !!! warning "0 is not a value"
-    On the line, 0 means "not given". To give a solver the value 0 (`vapour-mass-fraction` in dry air, `q-comb`
-    without heat of reaction), write it in the solver's input. GPB warns when `vapour-mass-fraction`,
-    `vapour-specific-heat`, `q-comb` or `beta-part` is 0 for every material.
+    On the line, 0 means "not given". To give a solver the value 0 (`q-comb` without heat of reaction), write it in
+    the solver's input. GPB warns when `vapour-specific-heat`, `q-comb` or `beta-part` is 0 for every material.
+
+The vapour in the gas around the drops and the oxidiser of their burning are the gas's, not constants: hydra gives
+each solver the local values, from the coupling file (its evaporation's gas species, its reaction's oxidisers).
+`vapour-mass-fraction` and `X-eff` were removed, and GPB stops on them.
 
 #### What the database gives
 
@@ -348,7 +351,6 @@ Tmax       = 4000
 particle-mechanism = al-h2o-gen    ; 2 AL(L) + 3 H2O => AL2O3(L) + 3 H2
 K-burn     = 1.39e-6
 n-burn     = 1.8
-X-eff      = 0.5
 T-ign      = 2300
 beta-part  = 0.02
 q-comb     = 1.49e7

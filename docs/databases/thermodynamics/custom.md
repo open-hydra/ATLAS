@@ -137,7 +137,7 @@ Oil = CondensedMaterial("Oil", cp=2000.0, rho=800.0,
 ```
 
 A value in the section of `input.ini` wins, with a warning when the two differ. A constant of the case rather than of
-the material is refused here: `vapour-mass-fraction`, `X-eff`, `d-stop`, `d-burnout` and `d-gen`. So is a value that is
+the material is refused here: `d-stop`, `d-burnout` and `d-gen`. So is a value that is
 not a finite number of 0 or more.
 
 ---
