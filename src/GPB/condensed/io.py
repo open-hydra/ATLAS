@@ -12,10 +12,11 @@ def write_basics(type, name, mat_phases, groups, material_tokens=None):
     '<name> <groups>[ key=value ...]' line per material. material_tokens is a
     per-material list of 'key=value' strings to append after the group count:
     the constants of the material (dispersed phases). The models file of an
-    earlier GPB is removed when this run commits: the solvers refuse it."""
+    earlier GPB is removed when this run commits: the solvers refuse it; so is its coupling file, unless this run writes it again."""
 
     retire_output(name + "models.txt")
     retire_output(name + "products.txt")
+    retire_output(name + "coupling.txt")   # written again only when this phase still feeds a gas
 
     # Write the data to a free-format ASCII file
     filename = outpath + name + "phase.txt"

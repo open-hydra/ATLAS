@@ -93,8 +93,8 @@ def ensure_output_dir():
 FINAL_OUTPATH = OUTPATH
 RETIRED = []
 def retire_output(filename):
-    """A product GPB no longer writes: commit_output removes it from FINAL_OUTPATH, so that a solver never meets the
-    file of an earlier run."""
+    """A product this run may not write: commit_output removes it from FINAL_OUTPATH unless the run staged it, so that a
+    solver never meets the file of an earlier run."""
     RETIRED.append(filename)
 
 def stage_output():
@@ -108,11 +108,12 @@ def commit_output():
     """Move every staged product into FINAL_OUTPATH (a rename per file; a copy when FINAL_OUTPATH is on another file system) and drop the staging directory."""
     import shutil
     os.makedirs(FINAL_OUTPATH, exist_ok=True)
-    for f in sorted(os.listdir(OUTPATH)):
+    staged = set(os.listdir(OUTPATH))
+    for f in sorted(staged):
         shutil.move(os.path.join(OUTPATH, f), os.path.join(FINAL_OUTPATH, f))
     os.rmdir(OUTPATH)
     for f in RETIRED:
-        if os.path.exists(os.path.join(FINAL_OUTPATH, f)):
+        if f not in staged and os.path.exists(os.path.join(FINAL_OUTPATH, f)):
             os.remove(os.path.join(FINAL_OUTPATH, f))
 
 def discard_output():

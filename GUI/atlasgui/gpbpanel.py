@@ -973,7 +973,8 @@ class GPBPanel(QWidget):
             return
         # Every per-material key, not only the displayed ones: a solid phase
         # hides groups and psat-*, but a loaded deck may still carry them.
-        columns = list(gpbmodel.MATERIAL_COLUMNS) + CONSTANT_COLUMNS + CARRY_COLUMNS
+        columns = (list(gpbmodel.MATERIAL_COLUMNS) + CONSTANT_COLUMNS + CARRY_COLUMNS
+                   + [(k, k) for k in gpbmodel.BREAKUP_KEYS])
         for key, _label in columns:
             if phase.has(key):
                 values = phase.column(key, len(materials))

@@ -224,8 +224,13 @@ CARRY_COLUMNS = [
     ("share", "share"), ("carried", "carried"), ("carried-0", "carried-0"),
     ("residue", "residue"), ("d-residue", "d-residue [m]"),
 ]
+# Breakup constants of IGLOO, per material (edited under All keys)
+BREAKUP_KEYS = [
+    "Cd", "B", "WeBag", "Cb", "Cstrip", "Cs", "B0", "B1", "Ctau", "CRT", "mShedLim", "WeLimit", "Comega",
+    "Cmu", "WeCrit", "method", "n", "k1", "k2", "WeTrans",
+]
 CONSTANT_KEYS = [k for k, _ in CONSTANT_COLUMNS + CARRY_COLUMNS]
-MATERIAL_KEYS = [k for k, _ in MATERIAL_COLUMNS] + CONSTANT_KEYS
+MATERIAL_KEYS = [k for k, _ in MATERIAL_COLUMNS] + CONSTANT_KEYS + BREAKUP_KEYS
 # The entry of a material without the constant, in a list where another has it
 NOT_GIVEN = {"carried": "none", "residue": "off"}
 # The former keys that chose a model: GPB stops on them
@@ -628,8 +633,8 @@ class GPBDocument:
                 for key in MODEL_KEYS:
                     if phase.has(key):
                         issues.append(("error", i, (
-                            f"{tag}: {key} chooses a model, which the input of "
-                            f"the solver does now ([ICE-Physics] for ICE): "
+                            f"{tag}: {key} chooses a model, which the solver's "
+                            f"own input now does ([ICE-Physics] for ICE): "
                             f"remove it under All keys")))
                 for key in MATERIAL_KEYS:
                     if not phase.has(key):

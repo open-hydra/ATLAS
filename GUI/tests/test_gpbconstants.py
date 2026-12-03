@@ -39,6 +39,7 @@ class SameLists(unittest.TestCase):
     def test_the_gui_lists_the_constants_of_gpb_in_the_order_of_the_line(self):
         self.assertEqual([k for k, _ in gpbmodel.CONSTANT_COLUMNS], CONSTANTS)
         self.assertEqual(tuple(k for k, _ in gpbmodel.CARRY_COLUMNS), literal(CONDENSED, "CARRY_KEYS"))
+        self.assertEqual(tuple(gpbmodel.BREAKUP_KEYS), literal(CONDENSED, "BREAKUP_KEYS"))
         self.assertEqual(gpbmodel.NOT_GIVEN, literal(CONDENSED, "WORD_CONSTANTS"))
 
     def test_the_registry_documents_every_constant_and_no_model(self):
