@@ -1,2 +1,2 @@
-condensed-dispersed modeling=lagrangian
+condensed-dispersed
 dummy 1

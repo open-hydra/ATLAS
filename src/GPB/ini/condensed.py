@@ -1,5 +1,5 @@
 import numpy as np
-from PiNeR import get
+from PiNeR import get, check_section
 from ini.common import get_integer_kelvin, check_kelvin_range
 
 # -----------------------------------------------------------------------
@@ -16,7 +16,7 @@ def CP_read_models(ini_file,section):
   
   thermo = get(ini_file, section, 'thermo', str)
   if thermo is not None:
-    thermo = thermo.split(';')[0].strip()   # an inline comment stays in the value, as for type and modeling
+    thermo = thermo.split(';')[0].strip()   # an inline comment stays in the value, as for type
   if thermo == 'SP-database':   # the former name of the materials of sp_custom.py, now those of custom.py
     print(f"[WARNING] [{section}] thermo = SP-database is deprecated: write thermo = custom")
     thermo = 'custom'
@@ -39,7 +39,7 @@ def CP_read_material(ini_file,section):
   rho = get(ini_file, section, 'rho', np.ndarray)
 
   if mat is None:
-    mat = 'ATLAS'
+    mat = 'A'
 
   groups = get(ini_file, section, 'groups', np.ndarray)
   if groups is None:
@@ -61,46 +61,46 @@ def phase_header_word(type):
 
 
 # -----------------------------------------------------------------------
-# Per-material solver models. The material line of <name>phase.txt carries
-# the WORD of each model (evaporation=CEM, combustion=Beckstead, carry=constant, breakup=TAB)
-# and, as key=value tokens, the constants of the models that have no kind in
-# MODEL_KINDS yet. The constants of a kind go to <name>models.txt, one row
-# per material and kind: '<material> <kind> <model> key=value ...'.
-# The solvers own the semantics; ATLAS validates the words and which model
-# reads which constant.
+# The constants of the materials. Each material line of a dispersed phase,
+#   <name> <groups> key=value ...
+# holds every constant of MATERIAL_CONSTANTS, 0 where it is not given, then
+# the constants only IGLOO reads, where they are given. The solvers own their
+# meaning, and their own input overrides them; the models that use them are
+# chosen in the solver's input, never here.
 # -----------------------------------------------------------------------
 
-MATERIAL_WORD_KEYS = {'evaporation': ('d2-law', 'CEM', 'CEM-B', 'ASM', 'TC'),
-                      'liquid-conduction': ('ITC', 'P2T'),
-                      'interface': ('VLE', 'LK'),
-                      'boiling': ('clamp', 'ZGR'),
-                      'combustion': ('Beckstead', 'direct', 'none'),
-                      'solidification': ('on', 'off'),
-                      'breakup': ('Pilch-Erdman', 'Reitz-Diawakar', 'Reitz-KHRT', 'TAB', 'ETAB', 'NoBreakup')}
-MATERIAL_REAL_KEYS = ('alpha-e', 'k-liq', 'mu-liq', 'T-melt', 'h-fus', 'T-nuc', 'cp-solid')
-
-# kind -> (the section key that names its model, the model when that key is absent, {model: the constants it reads}).
-# A later kind is one more entry here: the file and its readers dispatch on the kind.
-MODEL_KINDS = {
-  'combustion': ('combustion', None,
-                 {'Beckstead': ('K-burn', 'n-burn', 'X-eff', 'beta-part', 'T-ign', 'q-comb', 'd-stop', 'd-burnout',
-                                'd-gen'),
-                  'direct': ('T-burn', 'q-comb', 'd-stop', 'd-burnout', 'd-gen')}),
-  'carry': ('carry', 'constant',
-            {'constant': ('share', 'carried', 'carried-0', 'residue', 'd-residue'),
-             'Gallier21': ('carried', 'carried-0', 'residue', 'd-residue')}),
-  'breakup': ('breakup', None,
-              {'Pilch-Erdman': ('Cd', 'B'),
-               'Reitz-Diawakar': ('WeBag', 'Cb', 'Cstrip', 'Cs'),
-               'Reitz-KHRT': ('B0', 'B1', 'Ctau', 'CRT', 'mShedLim', 'WeLimit'),
-               'TAB': ('Comega', 'Cmu', 'WeCrit', 'method', 'n'),
-               'ETAB': ('k1', 'k2', 'WeCrit', 'WeTrans', 'Comega', 'Cmu')}),
+# group (the section of the solver's input) -> constants, in the order of the line
+MATERIAL_CONSTANTS = {
+  'Phase': ('emissivity', 'latent-heat', 'k-liq', 'mu-liq'),
+  'Evaporation': ('vapour-molar-mass', 'vapour-specific-heat', 'boiling-temperature', 'boiling-pressure',
+                  'lewis-number', 'alpha-e'),
+  'Combustion': ('q-comb', 'T-burn', 'K-burn', 'n-burn', 'beta-part', 'T-ign', 'd-stop', 'd-burnout',
+                 'd-gen'),
+  'Solidification': ('T-melt', 'h-fus', 'cp-solid', 'T-nuc'),
 }
-# kind -> (the key, the word) that switches the kind off for a material: no row, and an explicit constant stops GPB.
-MODEL_OFF = {'combustion': ('combustion', 'none'), 'carry': ('combustion', 'none'), 'breakup': ('breakup', 'NoBreakup')}
-# The constants that are words, with the value that stands for "not given" (the reals: 0).
-MODEL_WORD_CONSTANTS = {'carried': 'none', 'residue': 'off'}
-MODEL_WORD_VALUES = {'residue': ('on', 'off')}
+CONSTANT_KEYS = tuple(k for keys in MATERIAL_CONSTANTS.values() for k in keys)
+# IGLOO only: what a burning drop carries (for a material that names one with `carried`), and breakup
+CARRY_KEYS = ('share', 'carried', 'carried-0', 'residue', 'd-residue')
+BREAKUP_KEYS = ('Cd', 'B', 'WeBag', 'Cb', 'Cstrip', 'Cs', 'B0', 'B1', 'Ctau', 'CRT', 'mShedLim', 'WeLimit', 'Comega',
+                'Cmu', 'WeCrit', 'method', 'n', 'k1', 'k2', 'WeTrans')
+# The constants that are words, with the value that stands for "not given" (the reals: 0)
+WORD_CONSTANTS = {'carried': 'none', 'residue': 'off'}
+# The constants whose 0 a user may mean as a value: on the line it is "not given"
+ZERO_MEANS_SOMETHING = ('vapour-specific-heat', 'q-comb', 'beta-part')
+# Constants that were removed, and why: the gas around the drops gives them, cell by cell
+REMOVED_CONSTANTS = {
+  'vapour-mass-fraction': 'the vapour in the gas around the drops is the gas\'s own: hydra gives each solver the '
+                          'local value, a solver alone takes a dry gas',
+  'X-eff': 'Beckstead takes the oxidiser of the gas around the drops (the oxidiser weights of the reaction, in the '
+           'coupling file); a solver alone takes X = 1. K-burn is the rate in pure oxidiser: multiply a K-burn tuned '
+           'with X-eff by it',
+}
+# The columns psat-vapour adds to the table, as the constants they replace
+VAPOUR_COLUMNS = {'latent-heat': 'Lv', 'vapour-molar-mass': 'Mv', 'vapour-specific-heat': 'Cpv'}
+# The former keys that chose a model -> the key of [ICE-Physics], None for a model of IGLOO alone
+MODEL_WORDS = {'evaporation': 'evaporation', 'liquid-conduction': 'liquid-conduction',
+               'interface': 'evaporation-interface', 'boiling': 'boiling', 'combustion': 'combustion',
+               'solidification': 'solidification', 'breakup': None, 'carry': None}
 
 
 def _per_material(ini_file, section, key, nmat):
@@ -118,127 +118,147 @@ def _per_material(ini_file, section, key, nmat):
   return vals, explicit
 
 
-def CP_read_material_models(ini_file, section, nmat):
-  """Per-material solver keys: each key holds one value per `material` entry (a
-  single value is broadcast to all materials). Returns tokens[i] = ['key=value',
-  ...] for material i, only for the keys present in the section. Exits on a bad
-  word, a non-numeric real, or a value count that is neither 1 nor nmat. The
-  constants of the kinds of MODEL_KINDS are not tokens: CP_read_model_rows."""
-  tokens = [[] for _ in range(nmat)]
-  for key, allowed in MATERIAL_WORD_KEYS.items():
-    vals, _ = _per_material(ini_file, section, key, nmat)
-    if vals is None:
+def CP_refuse_model_words(ini_file, section):
+  """Stops on a key that chose a model in this section, or a constant that was removed: ignored, either would change
+  the run without a word."""
+  for key, why in REMOVED_CONSTANTS.items():
+    if get(ini_file, section, key, str) is not None:
+      raise SystemExit(f"[ERROR] [{section}] {key} was removed: {why}. Remove the key")
+  for key, ice in MODEL_WORDS.items():
+    if get(ini_file, section, key, str) is None:
       continue
-    for i, v in enumerate(vals):
-      if v not in allowed:
-        raise SystemExit(f"[ERROR] [{section}] {key} = '{v}': expected one of {allowed}")
-      tokens[i].append(f"{key}={v}")
-  for key in MATERIAL_REAL_KEYS:
-    # read as strings: PiNeR's np.ndarray path returns None on a non-numeric
-    # value, which would silently drop a mistyped key
-    vals, _ = _per_material(ini_file, section, key, nmat)
-    if vals is None:
-      continue
-    try:
-      vals = [float(v) for v in vals]
-    except ValueError:
-      raise SystemExit(f"[ERROR] [{section}] {key} = '{' '.join(vals)}': expected real number(s)")
-    for i, v in enumerate(vals):
-      tokens[i].append(f"{key}={v:.10g}")
-  return tokens
+    where = (f"for ICE, {ice} of [ICE-Physics] (one word for all materials, or one per material)" if ice else
+             "it is a model of IGLOO alone")
+    raise SystemExit(f"[ERROR] [{section}] {key}: GPB writes constants only; the models are chosen in the input of "
+                     f"the solver: {where}. Remove the key")
 
 
-def CP_read_model_rows(ini_file, section, names, groups, tokens):
-  """The rows of <name>models.txt, (material, kind, model, ['key=value', ...]), and the tokens with the word of each
-  kind whose word is not a token of the line already (carry=<law>; combustion=<model> is one).
-  A constant goes in the row of each material whose model reads it. Where the model does not read it, a single value
-  given for all the materials is not written for that one, and an entry of a per-material list must be the "not
-  given" value (0, none, off), else GPB stops; a constant that no material's model reads stops GPB too. A material
-  that names no model of a kind whose key is absent (combustion, breakup: the solver's section decides) gets its
-  constants under the model '-'. A material with combustion = none gets no combustion or carry row, one with
-  breakup = NoBreakup no breakup row, and a carried material (the material `carried` names) none: it is a material
-  of the phase with 0 groups, never injected, and its line loses the combustion= and breakup= words."""
+def _read_constant(ini_file, section, key, nmat):
+  """A constant as (values, explicit), None when absent: one value per material, explicit being False when one value
+  stands for several materials. Exits on a value that is not a finite real >= 0 (or not a word, where it is one)."""
+  vals, explicit = _per_material(ini_file, section, key, nmat)
+  if vals is None:
+    return None
+  if key in WORD_CONSTANTS:
+    if key == 'residue' and any(v not in ('on', 'off') for v in vals):
+      raise SystemExit(f"[ERROR] [{section}] residue = '{' '.join(vals)}': expected on or off")
+    return vals, explicit
+  try:
+    vals = [float(v) for v in vals]
+  except ValueError:
+    raise SystemExit(f"[ERROR] [{section}] {key} = '{' '.join(vals)}': expected real number(s)")
+  if not all(np.isfinite(v) and v >= 0.0 for v in vals):
+    raise SystemExit(f"[ERROR] [{section}] {key} = {' '.join(f'{v:g}' for v in vals)}: expected finite numbers >= 0")
+  return vals, explicit
+
+
+def CP_read_constants(ini_file, section, names, groups, dispersed, database, columns):
+  """The text of each material line after its groups, as lists of key=value. database[i]: the constants the database
+  or custom.py gives for material i; the section wins, with a warning where the two differ. columns[i]: the constants
+  that columns of the table give for material i, written as 0.
+  In a list, the entry of a material that takes no value must be the "not given" one (0, none, off), else GPB stops;
+  a single value given for all the materials is not written where it has no use, and stops GPB when it has none
+  anywhere. A carried material (the one `carried` names: 0 groups, never injected) takes no constant of the burning,
+  the carrying or the breakup."""
   nmat = len(names)
-  given = {}                                             # constant -> (one value per material, explicit)
-  for kind, (word_key, default, models) in MODEL_KINDS.items():
-    for key in (k for keys in models.values() for k in keys):
-      if key in given:
-        continue
-      vals, explicit = _per_material(ini_file, section, key, nmat)
-      if vals is None:
-        continue
-      if key in MODEL_WORD_VALUES:
-        for v in vals:
-          if v not in MODEL_WORD_VALUES[key]:
-            raise SystemExit(f"[ERROR] [{section}] {key} = '{v}': expected one of {MODEL_WORD_VALUES[key]}")
-      elif key not in MODEL_WORD_CONSTANTS:
-        try:
-          vals = [f"{float(v):.10g}" for v in vals]
-        except ValueError:
-          raise SystemExit(f"[ERROR] [{section}] {key} = '{' '.join(vals)}': expected real number(s)")
-      given[key] = (vals, explicit)
+  given = {}
+  for key in CONSTANT_KEYS + CARRY_KEYS + BREAKUP_KEYS:
+    v = _read_constant(ini_file, section, key, nmat)
+    if v is None:
+      continue
+    if not dispersed:
+      raise SystemExit(f"[ERROR] [{section}] {key}: a constant of a dispersed material; a solid phase has none")
+    given[key] = v
+  if not dispersed:
+    return [[] for _ in names]
 
   def null(key, v):
-    return v == MODEL_WORD_CONSTANTS[key] if key in MODEL_WORD_CONSTANTS else float(v) == 0.0
+    return v == WORD_CONSTANTS[key] if key in WORD_CONSTANTS else v == 0.0
 
   carried = sorted(set(v for v in given.get('carried', ([], False))[0] if v != 'none'))
   for p in carried:
     if p not in names:
       raise SystemExit(f"[ERROR] [{section}] carried = {p}: not a material of this phase ({' '.join(names)})")
-    i = names.index(p)
-    if int(groups[i]) != 0:
+    n = int(groups[names.index(p)])
+    if n != 0:
       raise SystemExit(f"[ERROR] [{section}] carried = {p}: a carried material is never injected: give it 0 groups "
-                       f"(groups holds {int(groups[i])} for it)")
-    tokens[i] = [t for t in tokens[i] if not t.startswith(('combustion=', 'breakup='))]
-  off = {}                                               # kind -> per material: its word switches the kind off
-  for kind, (key, word) in MODEL_OFF.items():
-    vals, _ = _per_material(ini_file, section, key, nmat)
-    off[kind] = [vals is not None and vals[i] == word for i in range(nmat)]
+                       f"(groups holds {n} for it)")
 
-  rows = []
-  for kind, (word_key, default, models) in MODEL_KINDS.items():
-    words, _ = _per_material(ini_file, section, word_key, nmat)
-    inert = [m in carried or off[kind][i] for i, m in enumerate(names)]
-    union = [k for keys in models.values() for k in keys]
-    union = [k for n, k in enumerate(union) if k not in union[:n]]
-    model = []                    # per material: a model, '-' (none named: the solver's section decides), None (no row)
-    for i, m in enumerate(names):
-      w = words[i] if words is not None else default
-      if inert[i]:
-        w = None
-      elif w is not None and w not in models:
-        raise SystemExit(f"[ERROR] [{section}] {word_key} = '{w}': expected one of {tuple(models)}")
-      elif kind == 'carry' and w != 'Gallier21' and not any(k in given and not null(k, given[k][0][i]) for k in union):
-        w = None                                         # this material carries nothing
-      elif w is None:
-        w = '-'
-      model.append(w)
-    for k in union:
-      if k not in given:
+  def no_use(key, i):
+    """Why material i takes no value of key, None when it takes one."""
+    if names[i] in carried and (key in MATERIAL_CONSTANTS['Combustion'] + CARRY_KEYS + BREAKUP_KEYS):
+      return 'it is a carried material, which neither burns, carries nor breaks up'
+    if key in columns[i]:
+      return f"psat-vapour gives it the {VAPOUR_COLUMNS[key]} column of the table"
+    if key in CARRY_KEYS and key != 'carried' and ('carried' not in given or given['carried'][0][i] == 'none'):
+      return 'it carries nothing (carried names no material)'
+    return None
+
+  value = {}                                             # (key, i) -> the value of the section, where it has a use
+  for key, (vals, explicit) in given.items():
+    reasons = [no_use(key, i) for i in range(nmat)]
+    for i, v in enumerate(vals):
+      if null(key, v):
         continue
-      vals, explicit = given[k]
-      readers = [i for i in range(nmat) if model[i] == '-' or (model[i] is not None and k in models[model[i]])]
-      for i, m in enumerate(names):
-        if i in readers or not explicit or null(k, vals[i]):
-          continue
-        who = (f"{word_key} = {model[i]} reads {', '.join(models[model[i]])}" if model[i] is not None else
-               'a carried material reads no constant' if m in carried else
-               f"{MODEL_OFF[kind][0]} = {MODEL_OFF[kind][1]} reads no constant")
-        raise SystemExit(f"[ERROR] [{section}] {k} = {vals[i]} for material {m}: {who}; in a list, give "
-                         f"{MODEL_WORD_CONSTANTS.get(k, '0')} for this material")
-      if not readers and any(not null(k, v) for v in vals):
-        raise SystemExit(f"[ERROR] [{section}] {k} = {' '.join(vals) if explicit else vals[0]}: no material of this "
-                         f"phase names a model that reads it ({'; '.join(f'{word_key} = {mo}: {chr(32).join(ks)}' for mo, ks in models.items())})")
-    for i, m in enumerate(names):
-      if model[i] is None:
-        continue
-      items = [f"{k}={given[k][0][i]}" for k in (union if model[i] == '-' else models[model[i]]) if k in given]
-      if kind not in MATERIAL_WORD_KEYS:
-        tokens[i].append(f"{kind}={model[i]}")
-      if items:
-        rows.append((i, m, kind, model[i], items))
-  rows.sort(key=lambda r: r[0])                          # the materials in the phase's order, the kinds in MODEL_KINDS'
-  return tokens, [r[1:] for r in rows]
+      if reasons[i] is None:
+        value[key, i] = v
+      elif explicit or all(reasons):
+        text = v if key in WORD_CONSTANTS else f'{v:.10g}'
+        raise SystemExit(f"[ERROR] [{section}] {key} = {text} for material {names[i]}: {reasons[i]}; "
+                         + (f"in a list, give {WORD_CONSTANTS.get(key, '0')} for this material" if nmat > 1 else
+                            "remove the key"))
+    if key in ZERO_MEANS_SOMETHING and all(null(key, v) for v in vals):
+      print(f" [WARNING] [{section}] {key} = 0: on the line of the phase file 0 is 'not given'; to give the value 0, "
+            "give it in the input of the solver")
+
+  tokens = []
+  for i, m in enumerate(names):
+    line = []
+    data = dict(database[i])
+    if ('boiling-pressure', i) in value:                 # the boiling point of the database is at its own pressure
+      data.pop('boiling-temperature', None)
+    if ('boiling-pressure', i) in value or ('boiling-temperature', i) in value:
+      data.pop('boiling-pressure', None)
+    for key in CONSTANT_KEYS:
+      known = data.get(key, 0.0) if no_use(key, i) is None else 0.0
+      v = value.get((key, i), known)
+      if known != 0.0 and abs(v - known) > 1.0e-3 * abs(known):
+        print(f" [WARNING] [{section}] material {m}: {key} = {v:.10g} of the section replaces {known:.10g} "
+              "of its database")
+      line.append(f"{key}={v:.10g}")
+    for key in CARRY_KEYS + BREAKUP_KEYS:
+      if (key, i) in value:
+        v = value[key, i]
+        line.append(f"{key}={v if key in WORD_CONSTANTS else format(v, '.10g')}")
+    tokens.append(line)
+  return tokens
+
+
+def CP_is_list(ini_file, section, key):
+  """True when a per-material key holds several values."""
+  vals = get(ini_file, section, key, list)
+  return vals is not None and len(vals) > 1
+
+
+def CP_solver_phase(ini_file, section):
+  """The name of the phase a solver takes, the key phase of its section ([ICE-Parameters], [IGLOO-Parameters]) of this
+  file; None when it is not given."""
+  text = get(ini_file, section, 'phase', str) if check_section(ini_file, section) else None
+  return (text.split(';')[0].strip() or None) if text is not None else None
+
+
+def CP_ice_solidification(ini_file, name, imat, nmat):
+  """Whether ICE runs the solidification of material imat (from 0) of nmat of the phase `name`, as [ICE-Physics] of
+  this file says: 'on', 'off', or None when the file does not configure ICE for this phase."""
+  if not check_section(ini_file, 'ICE-Physics'):
+    return None
+  if CP_solver_phase(ini_file, 'ICE-Parameters') not in (None, name):
+    return None
+  text = get(ini_file, 'ICE-Physics', 'solidification', str)
+  words = text.split(';')[0].split() if text is not None else ['off']
+  if len(words) == 1:
+    return words[0]
+  return words[imat] if len(words) >= nmat else None     # too few words: ICE stops
 
 
 def CP_read_psat_pairs(ini_file, section, material_names):

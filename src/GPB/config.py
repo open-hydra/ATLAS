@@ -87,14 +87,14 @@ def ensure_output_dir():
 # The products of a run are written into a temporary sibling directory and moved into OUTPATH only when every phase
 # of the deck succeeded; a refusal or a crash leaves nothing behind (the temporary directory is removed); files already
 # present in OUTPATH are never removed (a product of the same name is replaced), but for a file a phase of this run
-# retires: its models file, when the deck gives it no constant any more. The temporary directory is a new one
-# for every run (.gpb-tmp-<random>): a directory left by a run killed from outside is never reused, so its files never
+# retires: the models and products files of an earlier GPB, which the phase file and the coupling file replace. The
+# temporary directory is a new one for every run (.gpb-tmp-<random>): a directory left by a run killed from outside is never reused, so its files never
 # reach OUTPATH.
 FINAL_OUTPATH = OUTPATH
 RETIRED = []
 def retire_output(filename):
-    """A product this run no longer writes: commit_output removes it from FINAL_OUTPATH, so that a solver never reads
-    the file of an earlier deck."""
+    """A product this run may not write: commit_output removes it from FINAL_OUTPATH unless the run staged it, so that a
+    solver never meets the file of an earlier run."""
     RETIRED.append(filename)
 
 def stage_output():
@@ -108,11 +108,12 @@ def commit_output():
     """Move every staged product into FINAL_OUTPATH (a rename per file; a copy when FINAL_OUTPATH is on another file system) and drop the staging directory."""
     import shutil
     os.makedirs(FINAL_OUTPATH, exist_ok=True)
-    for f in sorted(os.listdir(OUTPATH)):
+    staged = set(os.listdir(OUTPATH))
+    for f in sorted(staged):
         shutil.move(os.path.join(OUTPATH, f), os.path.join(FINAL_OUTPATH, f))
     os.rmdir(OUTPATH)
     for f in RETIRED:
-        if os.path.exists(os.path.join(FINAL_OUTPATH, f)):
+        if f not in staged and os.path.exists(os.path.join(FINAL_OUTPATH, f)):
             os.remove(os.path.join(FINAL_OUTPATH, f))
 
 def discard_output():

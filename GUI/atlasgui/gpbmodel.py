@@ -196,29 +196,51 @@ FIXED_GAS_COLUMNS = [
 ]
 
 # Per-material columns of a condensed/solid phase: property keys first, then
-# the per-material solver models (edited in their own dialog).
+# the constants of a dispersed material (edited in their own dialog), in the
+# order of the material line of <name>phase.txt.
 MATERIAL_COLUMNS = [
     ("groups", "groups"), ("rho", "rho [kg/m3]"), ("cp", "cp [J/kg/K]"),
     ("k", "k [W/m/K]"), ("h0", "h0 [J/kg]"),
     ("psat-vapour", "psat vapour"), ("psat-liquid", "psat liquid"),
 ]
-MODEL_COLUMNS = [
-    ("evaporation", "evaporation"), ("liquid-conduction", "liquid-conduction"),
-    ("interface", "interface"), ("boiling", "boiling"),
-    ("combustion", "combustion"), ("solidification", "solidification"),
-    ("alpha-e", "alpha-e"), ("k-liq", "k-liq [W/m/K]"), ("mu-liq", "mu-liq [Pa s]"),
-    ("K-burn", "K-burn"), ("n-burn", "n-burn"), ("X-eff", "X-eff"),
-    ("beta-part", "beta-part"), ("share", "share"), ("T-ign", "T-ign [K]"),
-    ("q-comb", "q-comb [J/kg]"), ("T-melt", "T-melt [K]"), ("h-fus", "h-fus [J/kg]"),
-    ("T-nuc", "T-nuc [K]"), ("cp-solid", "cp-solid [J/kg/K]"),
+CONSTANT_COLUMNS = [
+    ("emissivity", "emissivity"), ("latent-heat", "latent-heat [J/kg]"),
+    ("k-liq", "k-liq [W/m/K]"), ("mu-liq", "mu-liq [Pa s]"),
+    ("vapour-molar-mass", "vapour-molar-mass [kg/kmol]"),
+    ("vapour-specific-heat", "vapour-specific-heat [J/kg/K]"),
+    ("boiling-temperature", "boiling-temperature [K]"),
+    ("boiling-pressure", "boiling-pressure [Pa]"),
+    ("lewis-number", "lewis-number"),
+    ("alpha-e", "alpha-e"),
+    ("q-comb", "q-comb [J/kg]"), ("T-burn", "T-burn [K]"), ("K-burn", "K-burn"),
+    ("n-burn", "n-burn"), ("beta-part", "beta-part"),
+    ("T-ign", "T-ign [K]"), ("d-stop", "d-stop [m]"),
+    ("d-burnout", "d-burnout [m]"), ("d-gen", "d-gen [m]"),
+    ("T-melt", "T-melt [K]"), ("h-fus", "h-fus [J/kg]"),
+    ("cp-solid", "cp-solid [J/kg/K]"), ("T-nuc", "T-nuc [K]"),
 ]
-MATERIAL_KEYS = [k for k, _ in MATERIAL_COLUMNS] + [k for k, _ in MODEL_COLUMNS]
+# Those only IGLOO reads: what a burning drop carries
+CARRY_COLUMNS = [
+    ("share", "share"), ("carried", "carried"), ("carried-0", "carried-0"),
+    ("residue", "residue"), ("d-residue", "d-residue [m]"),
+]
+# Breakup constants of IGLOO, per material (edited under All keys)
+BREAKUP_KEYS = [
+    "Cd", "B", "WeBag", "Cb", "Cstrip", "Cs", "B0", "B1", "Ctau", "CRT", "mShedLim", "WeLimit", "Comega",
+    "Cmu", "WeCrit", "method", "n", "k1", "k2", "WeTrans",
+]
+CONSTANT_KEYS = [k for k, _ in CONSTANT_COLUMNS + CARRY_COLUMNS]
+MATERIAL_KEYS = [k for k, _ in MATERIAL_COLUMNS] + CONSTANT_KEYS + BREAKUP_KEYS
+# The entry of a material without the constant, in a list where another has it
+NOT_GIVEN = {"carried": "none", "residue": "off"}
+# The former keys that chose a model: GPB stops on them
+MODEL_KEYS = ("evaporation", "liquid-conduction", "interface", "boiling",
+              "combustion", "solidification", "breakup", "carry")
 
 THERMO_DATABASES = ["NASA7", "NASA9", "Burcat", "custom"]
 CONDENSED_THERMO = ["NASA7", "NASA9", "Burcat", "custom"]
 TRANSPORT_SOURCES = ["CEA", "cantera"]
 REAL_FLUID_THERMO = ["coolprop", "redlich-kwong", "peng-robinson", "custom", "constant"]
-MODELING = ["lagrangian", "eulerian"]
 
 BOOL_TRUE = ("true", "yes", "on", "1", "t")
 BOOL_FALSE = ("false", "no", "off", "0", "f")
@@ -365,6 +387,10 @@ class GPBPhase:
         if not any(values):
             self.params.pop(key, None)
             return
+        if key in CONSTANT_KEYS:
+            # a list with an empty entry would lose it, and give its value
+            # to another material
+            values = [v or NOT_GIVEN.get(key, "0") for v in values]
         if len(set(values)) == 1:
             self.set(key, values[0])
             return
@@ -558,6 +584,12 @@ class GPBDocument:
             except ValueError:
                 pass
 
+            if phase.has("modeling"):
+                issues.append(("warning", i, (
+                    f"{tag}: modeling is not used: each solver names its phase "
+                    f"in its own section ([ICE-Parameters] phase, "
+                    f"[IGLOO-Parameters] phase). Remove it under All keys")))
+
             for key, value in phase.params.items():
                 allowed = allowed_values(key)
                 if not (allowed and value) or key in MATERIAL_KEYS or key == "type":
@@ -598,6 +630,12 @@ class GPBDocument:
                 if not materials:
                     issues.append(("error", i, f"{tag}: no material"))
                 nmat = len(materials)
+                for key in MODEL_KEYS:
+                    if phase.has(key):
+                        issues.append(("error", i, (
+                            f"{tag}: {key} chooses a model, which the solver's "
+                            f"own input now does ([ICE-Physics] for ICE): "
+                            f"remove it under All keys")))
                 for key in MATERIAL_KEYS:
                     if not phase.has(key):
                         continue

@@ -16,7 +16,7 @@ rocket motor. ICB builds the dispersed phase from the state of the gas.
 |---|---|
 | `mesh.tec` | The 2-D nozzle of [Nozzle Flow](nozzle.md) |
 | `gas-phase.txt`, `gas-thermo.dat` | The gas `gas`: N2 |
-| `particles-phase.txt`, `particles-properties.dat` | The dispersed phase `particles`: AL2O3(L) in one population, solved as an Eulerian phase (`modeling=eulerian`), and its properties against T |
+| `particles-phase.txt`, `particles-properties.dat` | The dispersed phase `particles`: AL2O3(L) in one population for the Eulerian solver, and its properties against T |
 | `input.ini` | The initial state, in `test/tutorials/icb-particles/` |
 
 ```ini

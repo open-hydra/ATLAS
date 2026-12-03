@@ -1,0 +1,21 @@
+# ATLAS GPB: what the mass of a condensed material becomes, per kg of it, for hydra-MI2.
+# Generated: edit the INI and run ATLAS GPB again.
+# particle-mechanism: a-carry (./a-carry.yaml)
+format 1
+gas phase=gas
+species CO2 N2 O2
+
+# A + O2 => CO2
+reaction A combustion h298=3.0000000000e+07
+  gas O2 -2.6640579469e+00
+  gas CO2 3.6640579469e+00
+
+# A + 0.3338672 O2 => OX
+reaction A carry h298=3.0000000000e+07
+  gas O2 -8.8944156736e-01
+  carried OX 1.8894415674e+00 h298=0.0000000000e+00
+
+# OX + 0.6661328 O2 => CO2
+reaction OX release h298=0.0000000000e+00
+  gas O2 -9.3922797623e-01
+  gas CO2 1.9392279762e+00

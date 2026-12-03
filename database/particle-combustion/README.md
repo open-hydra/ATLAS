@@ -2,10 +2,10 @@
 
 A file of this folder names what a burning condensed material becomes: the reactions that
 `particle-mechanism = <stem>` of a dispersed `[GPB-Phase*]` section selects (`<stem>.yaml`, looked up in the case
-directory first, then here; a name present in both stops GPB). GPB turns them into records of
-`<name>products.txt`, which hydra-MI2 reads: the mass a solver's burning model takes from the material enters the gas
+directory first, then here; a name present in both stops GPB). GPB writes them into
+`<name>coupling.txt`, which hydra-MI2 reads: the mass a solver's burning model takes from the material enters the gas
 as these species, and the heat of reaction is the difference of their formation enthalpies. The burning RATE is the
-solver's (`combustion = ...` of the same section), not this file's.
+solver's, not this file's: its input chooses the model, and the section gives the constants (`K-burn`, `T-burn`, ...).
 
 ```yaml
 name: <label printed in the file>
@@ -13,18 +13,23 @@ description: <one line>
 reference: <where the reaction comes from>
 reactions:
 - equation: 2 AL(L) + 1.5 O2 => AL2O3
+  oxidisers: {O2: 1.0}
 ```
 
-A material that burns (`combustion = Beckstead` or `direct` on its line) needs a reaction that consumes it: without
-one GPB stops. A reaction is one of three kinds, told apart by its condensed species:
+`oxidisers` are the gas species that set the burning rate, each with its weight (a positive number). Only a
+combustion reaction takes them. Aluminium does not need them: without `oxidisers`, GPB writes Beckstead's, O2 1,
+H2O 0.6 and CO2 0.22, for the species that the gas has.
 
-| kind | reaction | record |
+A material that burns needs a reaction that consumes it. Without one, GPB warns when the section gives its `K-burn`
+or `T-burn`, and hydra-MI2 stops when a solver burns it. A reaction is one of three kinds, told apart by its condensed species:
+
+| kind | reaction | in `<name>coupling.txt` |
 |---|---|---|
 | combustion | the material, with gas species, gives gas species only | `combustion` of the material |
 | carry | the material, with gas species, gives one condensed product: the material that `carried =` names for it, a line of 0 groups of the same phase | `carry` of the material |
 | release | a carried material, with gas species, gives gas species only | `release` of the carried material |
 
-A material that carries another (`share` or `carry`, with `carried`) needs its combustion and its carry reaction;
+A material that carries another (`carried`) needs its combustion and its carry reaction;
 `residue = off`, which hands the carried mass to the gas at burnout, needs the release reaction of the carried
 material as well. The carry reaction also gives IGLOO its `yield`, the kg carried per kg burnt.
 

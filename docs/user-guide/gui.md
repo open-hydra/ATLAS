@@ -162,10 +162,11 @@ what that type uses.
     a liquid-dispersed phase, solids for a solid-dispersed phase or a wall,
     both for a condensed-dispersed one.
 
-    **Per-material models…** opens the solver models (`evaporation`,
-    `interface`, `combustion`, `solidification`, the Beckstead and
-    solidification constants, …) as one row per key and one column per
-    material.
+    **Per-material constants…**, for a dispersed phase, opens the constants
+    that the solvers read (latent heat, boiling point, the burning and melting
+    constants, …) as one row per constant and one column per material. An empty
+    cell takes the value of the database or of `custom.py` when it has one. The
+    models are chosen in the input of the solver.
 
 === "Real fluid"
 

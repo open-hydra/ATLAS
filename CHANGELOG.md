@@ -32,22 +32,32 @@ All notable changes to ATLAS are listed here. The format follows
 - The documentation is built with Zensical (strict in CI), with a new home page and an INI Files page.
 - GPB, `[GPB-Pyrolysis<n>]`: the pyrolysis-gas tables of a charring ablator, `<phase>-pyrolysis.dat`, by
   `treatment = gas-only` (the default) or `strip`. See [Pyrolysis-Gas Tables](docs/user-guide/gpb/pyrolysis.md).
-- `<name>products.txt`: the gas species each dispersed material becomes per kg (evaporation, combustion, carry
-  and release records), written beside the phase file for hydra-MI2. Reactions: `particle-mechanism`, from the case
-  directory or `database/particle-combustion/`.
-- The generated mass of a burning material: a condensed product of its reaction that is a material of an eulerian phase is
-  born in that ICE family; `d-gen` gives its diameter. A generated mass whose table crosses its melting point (from the
+- `<name>coupling.txt`, for hydra-MI2: what each dispersed material becomes, per kg, and the oxidisers of its burning
+  rate. Reactions: `particle-mechanism`. See [Output Files](docs/user-guide/gpb/output.md#prefixcouplingtxt).
+- The generated mass of a burning material: a condensed product of its reaction that is a material of the phase of ICE
+  is born in that ICE family; `d-gen` gives its diameter. A generated mass whose table crosses its melting point (from the
   database's other phases of the substance) needs `solidification = on`, or a table that ends below it.
 - New keys: `d-stop`, `d-burnout`, `d-gen`, `T-burn`, `carry`, `carried`, `carried-0`, `residue`, `d-residue`.
 - GPB, a dispersed material's breakup model (`breakup`) and its constants, as rows of `<name>models.txt` for IGLOO.
-  See [the models file](docs/user-guide/gpb/condensed-solid.md#the-constants-of-the-models-namemodelstxt).
+  See [the constants](docs/user-guide/gpb/condensed-solid.md#constants-of-the-materials).
+- Constants from the database: `T-melt`, `h-fus`, `cp-solid` of a liquid, the boiling point of a `psat-vapour` pair,
+  and the `constants` of a material of `custom.py`. The section wins, with a warning when they differ.
+- New keys of a dispersed material: `emissivity`, `latent-heat`, the vapour and boiling constants, `lewis-number`.
 - BCB, `<phase>-delta`: the acceleration length [cm] of injected particles, in place of `kV`; the records `411`/`413`
   (`401`/`403` with delta in field 2). See [Output Files](docs/user-guide/bcb/output.md).
 
 ### Changed
 
+- **Breaking.** GPB writes every constant of a dispersed material on its line of `<name>phase.txt` (0: not given), and
+  no `<name>models.txt`. See [Constants of the materials](docs/user-guide/gpb/condensed-solid.md#constants-of-the-materials).
+- **Breaking.** The keys that chose a model (`evaporation`, `combustion`, `solidification`, `breakup`, ...) stop GPB:
+  the models are chosen in the input of the solver (`[ICE-Physics]` for ICE).
+- **Breaking.** `modeling` is ignored, with a warning, and not written: each solver names its phase. Generated mass is
+  born in the phase of `[ICE-Parameters] phase`; a material in several phases needs it.
+- **Breaking.** A generated mass that crosses its melting point needs `solidification = on` in `[ICE-Physics]` of the
+  deck. A missing `d-gen`, or burning constants without a reaction, is now a warning.
 - **Breaking.** GPB, the oxide cap is now a carried material, as IGLOO names it: `xi-cap` is `share`; rows of kind
-  `carry` gain `yield` from the carry reaction. See [the models file](docs/user-guide/gpb/condensed-solid.md#the-constants-of-the-models-namemodelstxt).
+  `carry` gain `yield` from the carry reaction. See [the constants](docs/user-guide/gpb/condensed-solid.md#constants-of-the-materials).
 - **Breaking.** A `manifold` section lists its faces by role, `outlet` and `inlet`, instead of `block`/`face`, and
   takes `K`, `rf`, `mdot-ratio`, `p0-ratio`, `dh0`: rewrite it as in [manifold](docs/user-guide/bcb/bc-types.md#manifold).
 - **Breaking.** `burcat.yaml` is no longer distributed: its licence does not allow it in GPL software. Put it in
@@ -82,6 +92,9 @@ All notable changes to ATLAS are listed here. The format follows
 
 ### Fixed
 
+- GPB, constant-property materials: with fewer values of `cp` than materials, those beyond them were left out. A
+  single `cp`, `rho` or `k` now holds for all; any other wrong number stops GPB.
+- GUI: an empty cell in the table of the per-material constants gave its value to the other materials.
 - BCB, `chimera`: donors below `1e-6` of the receiver volume were also dropped below 1e-18 m3, so cells of a few
   micrometres lost theirs. The threshold is relative only; a receiver without volume takes no donor.
 - BCB, `connection`: face centres matched within `1e-7` in mesh units, which joined distinct facelets of
@@ -105,6 +118,7 @@ All notable changes to ATLAS are listed here. The format follows
 
 ### Removed
 
+- **Breaking.** The constants `vapour-mass-fraction` and `X-eff`: hydra gives the solvers the gas's; GPB stops on them.
 - `sp_custom.py` and `burcat.yaml` (see above), and a duplicated list in the GPB input registry.
 - **Breaking.** `ATLAS BCB-GUI`, `GUI/BCB_GUI.py` and the GUI's `--stage` option: the GUI is one program.
 - ORION's Python package from `ct-env`: run `conda activate ct-env && pip uninstall ORION`.

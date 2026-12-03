@@ -16,7 +16,6 @@ Used when liquid droplets or solid particles are carried in a gas suspension.
 ```ini
 [GPB-Phase1]
 type     = condensed-dispersed
-modeling = lagrangian
 material = AL2O3(L)
 k        = 0.25
 cp       = 1000
@@ -104,7 +103,6 @@ Against the IAPWS saturation line the water pair is within 0.1 % at 280–300 K,
 ```ini
 [GPB-Phase1]
 type     = condensed-dispersed
-modeling = lagrangian
 material = AL2O3(L)
 thermo   = NASA9
 rho      = 2500
@@ -167,7 +165,6 @@ in [Custom Substances](../../databases/thermodynamics/custom.md#condensed-materi
 ```ini
 [GPB-Phase1]
 type     = condensed-dispersed
-modeling = lagrangian
 material = AL2O3(L) H2O(L)
 thermo   = NASA9
 rho      = 2500 1000
@@ -180,166 +177,160 @@ For dispersed phases, the user can specify the number of groups to be used for t
 ```ini
 [GPB-Phase1]
 type     = condensed-dispersed
-modeling = lagrangian
 material = AL2O3(L)
 thermo   = NASA9
 rho      = 2500
 groups   = 3
 ```
 
-### Per-material solver models
+### Constants of the materials
 
-Optional keys of `[GPB-Phase*]` that select, per material, the models the solvers (IGLOO, ICE) apply to that
-material. Each key takes one value per entry of `material`, space-separated in the same order (a single value is
-broadcast to every material). GPB validates them and writes them in two places:
+The solvers (ICE, IGLOO) need constants that no temperature table holds: a burning rate, a melting point, a latent
+heat. Each material line of a dispersed phase's `<name>phase.txt` gives them as `key=value` after
+`<material> <groups>`. Every line holds **the same list, with 0 for a constant that is not given**.
 
-- the model WORDS, and the constants of the models of the table below, as `key=value` tokens after
-  `<material> <groups>` on the material line of `<name>phase.txt`;
-- the CONSTANTS of the burning and breakup models in `<name>models.txt`, one row per material and kind (next section).
+The models that use them are **not chosen here** but in the input of the solver (`[ICE-Physics]` for ICE). The solver's
+input also overrides the constants.
 
-The solvers consume both, ATLAS's own readers (BCB/ICB) ignore them. An absent key emits nothing and the solver's
-default applies.
-
-```ini
-[GPB-Phase1]
-type        = condensed-dispersed
-material    = AL2O3(L) H2O(L)
-thermo      = NASA9
-rho         = 2500 1000
-evaporation = CEM ASM
-interface   = LK
-alpha-e     = 1.0
+```mermaid
+flowchart LR
+    S["[GPB-Phase*]"]
+    D["the database<br/>or custom.py"]
+    L["line of &lt;name&gt;phase.txt"]
+    V["the solver:<br/>its input overrides,<br/>and chooses the models"]
+    S -- "wins" --> L
+    D --> L
+    L --> V
 ```
-
-produces, once written, the material lines
-
-```
-AL2O3(L) 1 evaporation=CEM interface=LK alpha-e=1
-H2O(L) 1 evaporation=ASM interface=LK alpha-e=1
-```
-
-| key | kind | allowed values | meaning (solver default) |
-|---|---|---|---|
-| `evaporation` | word | `d2-law`, `CEM`, `CEM-B`, `ASM`, `TC` | Evaporation model override (global `[IGLOO-Models] evaporation`) |
-| `liquid-conduction` | word | `ITC`, `P2T` | Liquid-side conduction model (`ITC`) |
-| `interface` | word | `VLE`, `LK` | Interface model: equilibrium or Langmuir-Knudsen (`VLE`) |
-| `boiling` | word | `clamp`, `ZGR` | Boiling branch (`clamp`) |
-| `combustion` | word | `Beckstead`, `direct`, `none` | Burning model of the material: the d^n law, or the d2 law of a drop held at its burning temperature; its constants go to `<name>models.txt` (the solver section's `combustion`) |
-| `solidification` | word | `on`, `off` | Solidification with supercooling and recalescence, and melting at `T-melt`, in IGLOO and ICE (`off`) |
-| `breakup` | word | `Pilch-Erdman`, `Reitz-Diawakar`, `Reitz-KHRT`, `TAB`, `ETAB`, `NoBreakup` | Breakup model of the material, IGLOO only; its constants go to `<name>models.txt` (the solver section's `breakup`) |
-| `alpha-e` | real | | Langmuir-Knudsen accommodation coefficient, `interface = LK` (1.0) |
-| `k-liq` | real | | Liquid thermal conductivity [W/m/K], required with `liquid-conduction = P2T` (0) |
-| `mu-liq` | real | | Liquid viscosity [Pa s], `liquid-conduction = P2T` (0) |
-| `T-melt` | real | | Melt temperature [K] (2327, alumina) |
-| `h-fus` | real | | Heat of fusion [J/kg], solidification (0) |
-| `T-nuc` | real | | Nucleation temperature [K]; absent or 0 = 0.8 `T-melt` (0) |
-| `cp-solid` | real | | Solid-phase specific heat [J/kg/K], solidification (0) |
-
-A word outside the allowed set, a non-numeric real, or a value count that is neither 1 nor the number of
-materials stops GPB with `[ERROR] [GPB-Phase1] <key> ...`.
-
-### The constants of the models: `<name>models.txt`
-
-One row per material and kind, `<material> <kind> <model> key=value ...`, the keys in any order; lines that start
-with `#` are comments. The file is written only when a material of the phase has such constants. The material line
-keeps the word of each kind (`combustion=<model>`, `carry=<law>`, `breakup=<model>`) and none of the constants.
 
 ```ini
 [GPB-Phase2]
-type       = condensed-dispersed
-material   = Al Mg
-rho        = 2700 1740
-cp         = 1177 1300
-h0         = 9.53e6 5.0e6
-combustion = Beckstead direct
-K-burn     = 1.39e-6
-n-burn     = 1.8
-X-eff      = 0.5
-beta-part  = 0.3
-T-ign      = 290
-T-burn     = 0 1363
-q-comb     = 1.0e6 9.53e6
-d-stop     = 6.0e-5 0
-d-burnout  = 0 1.0e-7
-```
-
-writes the material lines `Al 1 combustion=Beckstead` and `Mg 1 combustion=direct`, and the rows
-
-```
-Al combustion Beckstead K-burn=1.39e-06 n-burn=1.8 X-eff=0.5 beta-part=0.3 T-ign=290 q-comb=1000000 d-stop=6e-05 d-burnout=0
-Mg combustion direct T-burn=1363 q-comb=9530000 d-stop=0 d-burnout=1e-07
-```
-
-| kind | its model is named by | models | constants each model reads |
-|---|---|---|---|
-| `combustion` | `combustion` | `Beckstead` | `K-burn` [m^n-burn/s], `n-burn`, `X-eff`, `beta-part`, `T-ign` [K], `q-comb` [J/kg], `d-stop` [m], `d-burnout` [m], `d-gen` [m] |
-| | | `direct` | `T-burn` [K], `q-comb` [J/kg], `d-stop` [m], `d-burnout` [m], `d-gen` [m] |
-| `carry` (the material a burning drop carries, IGLOO) | `carry` (absent: `constant`) | `constant` | `share`, `carried`, `carried-0`, `residue` (`on`, `off`), `d-residue` [m] |
-| | | `Gallier21` | `carried`, `carried-0`, `residue`, `d-residue` |
-| `breakup` (IGLOO) | `breakup` | `Pilch-Erdman` | `Cd`, `B` |
-| | | `Reitz-Diawakar` | `WeBag`, `Cb`, `Cstrip`, `Cs` |
-| | | `Reitz-KHRT` | `B0`, `B1`, `Ctau`, `CRT`, `mShedLim`, `WeLimit` |
-| | | `TAB` | `Comega`, `Cmu`, `WeCrit`, `method` (1, 2), `n` |
-| | | `ETAB` | `k1`, `k2`, `WeCrit`, `WeTrans`, `Comega`, `Cmu` |
-
-- A constant goes in the row of each material whose model reads it. Where the model does not read it, a single
-  value given for all the materials is not written for that one, and an entry of a per-material list must be the
-  "not given" value (`0`; `none` for `carried`; `off` for `residue`): GPB stops otherwise, and it stops on a
-  constant that no material's model reads.
-- A carry row is written for a material that carries one: `carry = Gallier21`, or a carry constant that is not
-  the "not given" value. Its line then holds `carry=<law>`, and the row gains `yield`, the kg of the carried material
-  formed per kg burnt, which GPB takes from the carry reaction of `particle-mechanism` (the deck does not give it).
-- A material with `combustion = none` gets no `combustion` or `carry` row, one with `breakup = NoBreakup` no `breakup`
-  row, and a carried material (the material `carried` names: 0 groups, never injected) no row and no
-  `combustion=` or `breakup=` word. When the `combustion` or `breakup` key is absent, the constants given are written
-  under the model `-`: the solver's own section then names the model.
-- The breakup constants are optional: one absent from the row takes IGLOO's default (in the
-  [GPB key reference](input-reference.md)); `WeCrit` is the critical Weber number as written, which IGLOO doubles.
-  Breakup is IGLOO's: ICE, which has no breakup model, ignores the `breakup=` word of a material line and a
-  `breakup` row with one warning each, so give the breakup keys to a phase IGLOO solves (`modeling = lagrangian`).
-  GPB does not check that, as it does not for `carry` (which ICE refuses).
-
-```ini
-[GPB-Phase1]
 type     = condensed-dispersed
-modeling = lagrangian
 name     = part
-material = A B C
-rho      = 1000 1000 1000
-cp       = 4182 4182 4182
-breakup  = TAB ETAB NoBreakup
-Comega   = 10
-WeTrans  = 0 60 0
-method   = 1 0 0
+material = AL(L) AL2O3(L)
+thermo   = NASA9
+rho      = 1540 2606
+groups   = 1 1
+K-burn   = 1.39e-6 0
+q-comb   = 1.49e7 0
+T-ign    = 2300 0
 ```
 
-writes the material lines `A 1 breakup=TAB`, `B 1 breakup=ETAB`, `C 1 breakup=NoBreakup` and the rows
+writes the lines (the `...` stands for constants that are 0)
 
+```text
+AL(L) 1 emissivity=0 ... q-comb=14900000 ... K-burn=1.39e-06 ... T-ign=2300 ... T-melt=933.61 h-fus=396565.1888 cp-solid=1263.974505 T-nuc=0
+AL2O3(L) 1 emissivity=0 ... T-melt=2327 h-fus=1092578.276 cp-solid=1433.17105 T-nuc=0
 ```
-A breakup TAB Comega=10 method=1
-B breakup ETAB WeTrans=60 Comega=10
-```
-- `d-burnout` is the one removal size ICE and IGLOO share; without it each keeps its own floor (a drop mass of
-  1e-20 kg). To compare a material in the two solvers give it, at about 0.1 of the injected diameter.
-- `combustion = direct` reads its latent heat in the `Lv` column of the properties table, at `T-burn`: give the
-  material its vapour pair (`psat-vapour`, above). Without the column the solver's own section must give a
-  constant.
+
+The melting constants come from the database.
+
+| Group | Constants, in the order of the line |
+|---|---|
+| Phase | `emissivity`, `latent-heat` [J/kg], `k-liq` [W/m/K], `mu-liq` [Pa s] |
+| Evaporation | `vapour-molar-mass` [kg/kmol], `vapour-specific-heat` [J/kg/K], `boiling-temperature` [K], `boiling-pressure` [Pa], `lewis-number`, `alpha-e` |
+| Combustion | `q-comb` [J/kg], `T-burn` [K], `K-burn` [m^n-burn/s], `n-burn`, `beta-part`, `T-ign` [K], `d-stop` [m], `d-burnout` [m], `d-gen` [m] |
+| Solidification | `T-melt` [K], `h-fus` [J/kg], `cp-solid` [J/kg/K], `T-nuc` [K] |
+
+Density, specific heat and enthalpy are columns of `<name>properties.dat`, never constants. What each constant means
+is in the [GPB key reference](input-reference.md).
+
+**One value per material**, in the order of `material`; a single value stands for all of them. In a list, give `0` to
+a material that has no value. GPB stops on a value that is not a finite number of 0 or more, and on a wrong number of
+values.
+
+!!! warning "0 is not a value"
+    On the line, 0 means "not given". To give a solver the value 0 (`q-comb` without heat of reaction), write it in
+    the solver's input. GPB warns when `vapour-specific-heat`, `q-comb` or `beta-part` is 0 for every material.
+
+The vapour in the gas around the drops and the oxidiser of their burning are the gas's, not constants: hydra gives
+each solver the local values, from the coupling file (its evaporation's gas species, its reaction's oxidisers).
+`vapour-mass-fraction` and `X-eff` were removed, and GPB stops on them.
+
+#### What the database gives
+
+| Material | Constants |
+|---|---|
+| a liquid (`(L)`) of NASA7, NASA9 or Burcat whose solid is there too | `T-melt`, where the solid's fit ends; `h-fus` and `cp-solid` there |
+| any, with `psat-vapour` | `boiling-temperature`, the normal boiling point of the pair, and `boiling-pressure`, 101325 Pa |
+| a `CondensedMaterial` of `custom.py` | its [`constants`](../../databases/thermodynamics/custom.md#constants) |
+
+- A value of the section wins. GPB warns when the two differ by more than 0.1 %.
+- The melting constants are given only where the two fits agree: melting absorbs heat, and the two phases have the
+  same Gibbs energy there. `Mg(OH)2(L)` of NASA9, for example, gets none.
+- The boiling point is given only inside the table. A `boiling-pressure` in the section drops it, as it belongs to one
+  atmosphere.
+- The database gives no vapour without `psat-vapour`: the name alone cannot tell (alumina does not evaporate as
+  `AL2O3`).
+
+#### Constants that are also columns
+
+With `psat-vapour`, the latent heat and the vapour's molar mass and specific heat are the columns `Lv`, `Mv` and `Cpv`,
+and the line holds 0 for them. A value for such a material stops GPB; a single value for all the materials goes only to
+those without the columns. Direct combustion takes its latent heat from `Lv` or from `latent-heat`.
+
+#### Constants only IGLOO reads
+
+They follow the others, on the lines that have them. Give them only in the phase of IGLOO: ICE has neither model, and
+stops on a line that holds one.
+
+| For | Constants |
+|---|---|
+| What a burning drop carries | `carried`, `share`, `carried-0`, `residue` (`on`, `off`), `d-residue` [m] |
+| Breakup | Pilch-Erdman: `Cd`, `B`. Reitz-Diawakar: `WeBag`, `Cb`, `Cstrip`, `Cs`. Reitz-KHRT: `B0`, `B1`, `Ctau`, `CRT`, `mShedLim`, `WeLimit`. TAB: `Comega`, `Cmu`, `WeCrit`, `method` (1, 2), `n`. ETAB: `k1`, `k2`, `WeCrit`, `WeTrans`, `Comega`, `Cmu` |
+
+- **`carried`** names the material that a burning drop carries: a material of the same phase with 0 groups, which is
+  never injected. In a list, give `none` to a material that carries nothing (and `off` for `residue`). The other
+  carry constants need it.
+- A carried material takes no burning, carry or breakup constant.
+- GPB adds **`yield`**, the kg of the carried material formed per kg burnt, from the carry reaction of
+  `particle-mechanism`:
+
+    ```text
+    A 1 ... K-burn=2e-06 ... share=0.2 yield=1.8894415673632505 carried=OX residue=on
+    OX 0 ...
+    ```
+
+- A breakup constant that is not given takes IGLOO's default. `WeCrit` is the critical Weber number as written, which
+  IGLOO doubles.
+
+#### Keys that stop GPB
+
+`evaporation`, `liquid-conduction`, `interface`, `boiling`, `combustion`, `solidification`, `breakup` and `carry` chose
+the models here. They now stop GPB, with the key of `[ICE-Physics]` that replaces them (`evaporation-interface` for
+`interface`; `breakup` and `carry` are models of IGLOO alone).
+
+GPB writes no `<name>models.txt`, and removes the one an earlier version left in `fromATLAStoSolver/`. Delete any copy in
+the `INPUT/` of the solver: ICE stops on it.
+
+!!! tip "Comparing ICE and IGLOO"
+    `d-burnout` is the one removal size the two share; without it each keeps its own floor (a drop mass of 1e-20 kg).
+    To compare a material in the two solvers, give it at about 0.1 of the injected diameter.
 
 ### The mass a burning material generates
 
 `particle-mechanism`'s reaction for a burning material may give, besides gas species, one condensed product.
 GPB resolves that product as one of two things (any other condensed product stops GPB): the material the drop
-carries (`carried`, above), or a **generated mass** — a material of an *eulerian* dispersed phase with a population
-(`groups >= 1` there), born in that phase's ICE family. A carrying material whose `carried` material is itself
-declared as a generated mass (its own line asks for a population in an eulerian phase) gets both a `carry` record and a
-combustion record: what the drop does not carry is handed to the gas as that generated mass, in the same reaction.
+carries (`carried`, above), or a **generated mass** — a material of the phase that ICE solves, with a population
+(`groups >= 1` there), born in that ICE family. A carrying material whose `carried` material is itself a generated mass
+(it also has a population in the phase of ICE) gets both a `carry` and a `combustion` reaction: what the drop does
+not carry is handed to the gas as that generated mass, in the same reaction.
 
-A burning material that generates mass needs `d-gen` (the diameter of the generated drops, [m]) on its row; a material
-without one that is given `d-gen` is refused, and a material with a population in two eulerian phases is refused
-(a generated mass is born in exactly one ICE family). The reaction itself, written out, appears as a comment above the
-material's record of `<name>products.txt`, whose combustion record (or `release`, for the carried mass that, born as
-generated mass whole, goes to the gas) then ends in the eulerian phase's output prefix: see
-[Output Files](./output.md#prefixproductstxt), which hydra-MI2 reads to route the generated mass into that ICE family.
+GPB finds the phase of ICE as ICE does, in the same `input.ini`:
+
+| `input.ini` has | The generated mass is born in |
+|---|---|
+| `[ICE-Parameters] phase` | that phase |
+| only `[IGLOO-Parameters] phase` | another dispersed phase that holds the material |
+| neither | the dispersed phase that holds the material; ICE must solve it |
+
+When more than one phase is left, GPB stops and asks for `[ICE-Parameters] phase`. It does so only if a reaction makes
+the material: otherwise the phase of ICE and that of IGLOO may hold the same one.
+
+A burning material that generates mass needs `d-gen`, the diameter of the generated drops [m]. Without it GPB warns, as
+the solver's input may give it. GPB stops on a `d-gen` where nothing is generated. In
+[`<name>coupling.txt`](./output.md#prefixcouplingtxt), the generated mass is the `generated` line of the reaction, with
+the phase it is born in. hydra-MI2 reads it.
 
 ```ini
 [GPB-Phase1]
@@ -351,7 +342,6 @@ Tmax    = 4000
 
 [GPB-Phase2]
 type       = condensed-dispersed
-modeling   = eulerian
 name       = part
 thermo     = NASA9
 material   = AL(L) AL2O3(L)
@@ -359,35 +349,35 @@ groups     = 1 1
 rho        = 1540 2606
 Tmax       = 4000
 particle-mechanism = al-h2o-gen    ; 2 AL(L) + 3 H2O => AL2O3(L) + 3 H2
-combustion = Beckstead none
 K-burn     = 1.39e-6
 n-burn     = 1.8
-X-eff      = 0.5
 T-ign      = 2300
 beta-part  = 0.02
 q-comb     = 1.49e7
 d-gen      = 1.0e-6 0
-; AL2O3(L)'s table crosses its melting point, 2327 K, below Tmax: solidification = on with the database's own
-; T-melt, h-fus and cp-solid there (next paragraph)
+
+[ICE-Parameters]
+phase = part
+
+; AL2O3(L)'s table crosses its melting point, 2327 K (below)
+[ICE-Physics]
+combustion     = Beckstead none
 solidification = off on
-T-melt         = 0 2327
-h-fus          = 0 1.092578e6
-cp-solid       = 0 1433.17
-T-nuc          = 0 1861.6
 ```
 
-AL2O3(L), the second material of the same eulerian phase, is AL(L)'s generated mass (it has a population, `groups = 1`,
-in the same `[GPB-Phase2]`); this writes AL(L)'s row of `part-models.txt` with `d-gen=1e-06` and ends the
-combustion record of `part-products.txt` with the output prefix of `[GPB-Phase2]` (`part-`).
+AL2O3(L), the second material of the same phase, is AL(L)'s generated mass (it has a population, `groups = 1`,
+in the same `[GPB-Phase2]`). This writes `d-gen=1e-06` on AL(L)'s line, and `phase=part` on the `generated` line of
+`part-coupling.txt`.
 
-A generated mass whose database table crosses its substance's melting point inside the phase's `[Tmin, Tmax]` holds no
-heat of fusion there. Named by the liquid species (as `AL2O3(L)` above), the table below the melting point is the
-liquid's own fit: the generated mass needs `solidification = on`, else GPB stops, naming the melting point and the
-database's own `h-fus` and `cp-solid` there (GPB checks only the word; it does not itself check `h-fus` or
-`cp-solid` against the database, and warns, rather than stops, when `T-melt` is more than 0.5 K off the database's
-value). Named by a solid species whose fit is extended, at constant `cp`, past where the liquid begins,
-`solidification = on` cannot fix it: GPB asks for the liquid species instead, or `Tmax` capped at the melting
-point.
+A generated mass whose database table crosses its melting point inside `[Tmin, Tmax]` holds no heat of fusion there:
+only ICE's solidification model adds it.
+
+| The generated mass is named by | `[ICE-Physics]` in the same file | GPB |
+|---|---|---|
+| the liquid (`AL2O3(L)`) | `solidification` is `on` for it | goes on; the line holds the database's melting constants |
+| the liquid | `solidification` is `off` for it, or missing | stops |
+| the liquid | no such section, or `[ICE-Parameters] phase` names another phase | warns: it cannot check |
+| a solid whose fit is extended past its end (`AL2O3(a)`) | any | stops: name the liquid, or set `Tmax` at the melting point or lower |
 
 ## Solid Phase (`type = solid`)
 

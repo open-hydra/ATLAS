@@ -44,7 +44,7 @@ try:
         if ('ideal' in phase_type or 'heavy' in phase_type):
             gas_phases.append(ideal_gas.build(inifile, phase.section))
         elif ('dispersed' in phase_type or phase_type in ('solid', 'solid-bulk')):
-            condensed.build(phase_type, inifile, phase.section, phase.phase_modeling)
+            condensed.build(phase_type, inifile, phase.section)
         elif ('real' in phase_type):
             real_fluid.build(inifile, phase.section)
         else:
@@ -52,8 +52,8 @@ try:
     if pyrolysis_definitions:
         pyrolysis.build(pyrolysis_definitions, gas_phases)
     # the gas species each dispersed material becomes, from the phase files of this run (still staged)
-    from condensed.products import write_products_maps
-    write_products_maps(inifile, phase_definitions)
-    config.commit_output()   # every phase succeeded: each product replaces its namesake in fromATLAStoSolver/; a retired models file is removed (no other file is touched)
+    from condensed.coupling import write_coupling_files
+    write_coupling_files(inifile, phase_definitions)
+    config.commit_output()   # every phase succeeded: each product replaces its namesake in fromATLAStoSolver/; the models file of an earlier GPB is removed (no other file is touched)
 finally:
     config.discard_output()  # removes the temporary directory (empty after a successful run)

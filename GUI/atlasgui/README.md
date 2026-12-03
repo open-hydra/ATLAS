@@ -166,8 +166,8 @@ one database `thermo` selects, so names picked from another database switch
 A gas phase is described by its **composition sources** (mechanism, phase file,
 CEA equilibrium, Cantera equilibrium, prescribed mixture, explicit species),
 which GPB combines, so they are independent switches rather than one choice.
-Condensed and solid phases are a table of materials; their per-material solver
-models, the constant properties of a calorically-perfect gas, a mixture
+Condensed and solid phases are a table of materials; the per-material
+constants of a dispersed phase, the constant properties of a calorically-perfect gas, a mixture
 composition and the raw key list each open in their own dialog
 (`gpbdialogs.py`).
 
