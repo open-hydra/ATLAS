@@ -23,7 +23,7 @@ RHO_PLACEHOLDER = 1000.0     # [kg/m3]   no source entered: replace with the dat
 # ---------------------------------------------------------------------------------------------------------------
 def _k_tungsten(T):
     t = T / 1e3
-    return np.where(T < 890, 165.4 - 85.57 * t + 33.51 * t**2, 133.82 - 15.57 * t)
+    return np.where(T < 890, 169.54 - 85.57 * t + 33.51 * t**2, 133.82 - 15.57 * t)
 
 
 def _k_molybdenum(T):
@@ -83,7 +83,7 @@ ZrC = CondensedMaterial("ZrC", cp=CP_PLACEHOLDER, rho=RHO_PLACEHOLDER,
 ZrHx = CondensedMaterial("ZrHx", cp=CP_PLACEHOLDER, rho=RHO_PLACEHOLDER, k=16.0)
 
 Zircaloy = CondensedMaterial("Zircaloy", cp=CP_PLACEHOLDER, rho=RHO_PLACEHOLDER,
-                             k=lambda T: 131.2 - 0.08432 * T + 1.96e-5 * T**2)
+                             k=lambda T: 12.767 - 5.4348e-4 * T + 8.9818e-6 * T**2)
 
 Graphite = CondensedMaterial("Graphite", cp=CP_PLACEHOLDER, rho=RHO_PLACEHOLDER,
-                             k=lambda T: 134.0 - 0.1074 * T + 3.719e-5 * T**2)
+                             k=lambda T: 131.2 - 0.08432 * T + 1.96e-5 * T**2)
