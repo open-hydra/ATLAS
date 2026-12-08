@@ -59,7 +59,7 @@ class FormerSpellings(unittest.TestCase):
         self.assertEqual([k for k in phase.params if k in ("thermo", "model")], ["thermo"])
 
     def test_sp_database_is_custom(self):
-        phase = GPBPhase([("type", "solid"), ("material", "UC"), ("thermo", "SP-database")])
+        phase = GPBPhase([("type", "solid"), ("material", "UC2"), ("thermo", "SP-database")])
         self.assertEqual(phase.get("thermo"), "custom")
         self.assertEqual(len(phase.migrated), 1)
 
@@ -119,7 +119,7 @@ class SectionsOfThermo(unittest.TestCase):
 class CustomPickers(unittest.TestCase):
     def test_shipped_materials(self):
         names = database.species_of_database("custom", "solid")
-        self.assertIn("UC", names)
+        self.assertIn("UC2", names)
         self.assertIn("Graphite", names)
         self.assertEqual(database.species_of_database("custom", "liquid-dispersed"), names)
 
@@ -131,7 +131,7 @@ class CustomPickers(unittest.TestCase):
             with open(os.path.join(case, "custom.py"), "w") as handle:
                 handle.write(CASE_CUSTOM)
             self.assertIn("Resin", database.species_of_database("custom", "solid", case))
-            self.assertIn("UC", database.species_of_database("custom", "solid", case))
+            self.assertIn("UC2", database.species_of_database("custom", "solid", case))
             self.assertEqual(database.species_of_database("custom", "ideal-gas", case), ["Ar"])
         self.assertNotIn("Resin", database.species_of_database("custom", "solid"))
 

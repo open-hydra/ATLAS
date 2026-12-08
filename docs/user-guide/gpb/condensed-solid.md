@@ -391,7 +391,7 @@ column (the materials that ship with ATLAS are listed in [Custom Substances](../
 [GPB-Phase1]
 type     = solid
 name     = solido
-material = UC
+material = UC2
 thermo   = custom
 ```
 
