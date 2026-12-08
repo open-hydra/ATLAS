@@ -15,7 +15,7 @@ This tutorial shows how to define a solid material phase with the properties of 
 [GPB-Phase1]
 type     = solid
 name     = solido
-material = UC
+material = UC2
 thermo   = custom
 ```
 
@@ -25,8 +25,8 @@ thermo   = custom
 |-----|---------|
 | `type = solid` | Solid material phase |
 | `name = solido` | Output file base name |
-| `material = UC` | Uranium carbide, a material of `database/thermo/custom.py` |
-| `thermo = custom` | Read $c_p(T)$, $\rho(T)$, $k(T)$ from the `CondensedMaterial` named `UC` |
+| `material = UC2` | Uranium dicarbide, a material of `database/thermo/custom.py` |
+| `thermo = custom` | Read $c_p(T)$, $\rho(T)$, $k(T)$ from the `CondensedMaterial` named `UC2` |
 
 ### Custom Materials
 

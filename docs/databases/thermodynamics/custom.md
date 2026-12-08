@@ -13,7 +13,7 @@ category: it declares what a substance of the category receives and what it must
 variable. A substance is an **instance** of the class, made with its own data:
 
 ```python
-UC = CondensedMaterial("UC", cp=300.0, rho=1000.0, k=lambda T: np.interp(T, T_data, k_data))
+UC2 = CondensedMaterial("UC2", cp=300.0, rho=1000.0, k=lambda T: np.interp(T, T_data, k_data))
 ```
 
 | Phase `type` | Class | Named by | Receives | Gives |
@@ -282,7 +282,7 @@ returns the arrays that it will write:
 cd $ATLASDIR/database/thermo         # or PYTHONPATH=$ATLASDIR/database/thermo from the case directory
 python -c "
 import numpy as np, custom
-print(custom.UC.properties(np.arange(300., 303.))['k'])"
+print(custom.UC2.properties(np.arange(300., 303.))['k'])"
 ```
 
 ---
@@ -323,7 +323,7 @@ than the layout of the files (in a `custom.py` of the case directory, which repl
 ```python
 from custom_classes import CondensedMaterial
 
-UC = CondensedMaterial("UC", cp=..., rho=..., k=...)     # your data
+UC2 = CondensedMaterial("UC2", cp=..., rho=..., k=...)     # your data
 ```
 
 | `material` | k(T) [W/m/K], T in K |
@@ -332,7 +332,7 @@ UC = CondensedMaterial("UC", cp=..., rho=..., k=...)     # your data
 | `ZrC` | $0.5209 + 9.812\times10^{-4}\,T + 1.045\times10^{-7}\,T^2$ |
 | `Zircaloy` | $131.2 - 0.08432\,T + 1.96\times10^{-5}\,T^2$ |
 | `ZrHx` | 16 |
-| `UC` | linear interpolation of 32 measured points between 98.8 and 2800 K, constant beyond them |
+| `UC2` | linear interpolation of 32 measured points between 372.0 and 3073.15 K, constant beyond them |
 | `Mo30W` | $0.7\,k_\text{Mo} + 0.3\,k_\text{W}$, with piecewise polynomials for molybdenum and tungsten |
 | `Mo30W-60UN` | the Mo30W matrix with 60 % uranium nitride by volume: $k = k_\text{UN} + (1-v_p)(k_m - k_\text{UN})(k_\text{UN}/k_m)^{1/3}$ |
 

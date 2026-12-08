@@ -3,7 +3,7 @@
 `thermo = custom` in a GPB section takes its substances from custom.py, instead of from a database file. A class here is
 a category; a substance is an instance of it, made with the data of the substance:
 
-    UC = CondensedMaterial("UC", cp=300.0, rho=1000.0, k=lambda T: np.interp(T, T_data, k_data))
+    UC2 = CondensedMaterial("UC2", cp=300.0, rho=1000.0, k=lambda T: np.interp(T, T_data, k_data))
 
 Each class declares what its substances receive and what they give, as data: `Quantity` is one variable (name, unit,
 meaning, valid values), `Function` one output function (its inputs, its outputs, required or not). The constructor takes
