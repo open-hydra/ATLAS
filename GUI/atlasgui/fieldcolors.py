@@ -11,7 +11,8 @@ interpolated in OKLab, where equal steps look equal, and the red arm is the
 blue one turned to the red hue at the same lightness.  No Qt here.
 
 That is the default map, ``Blue``.  The user may choose another (Display >
-Colour map, remembered): one of matplotlib's, the same on light and dark
+Colour map, remembered): one of matplotlib's (offered only when matplotlib
+is installed), the same on light and dark
 backgrounds, for signed and unsigned quantities alike (a signed one keeps its
 range symmetric about zero).
 """
@@ -145,12 +146,17 @@ def set_map(name):
     """Make map *name* the one :func:`table` gives (an unknown name: the
     default)."""
     global _current
-    _current = name if name in MAPS and _mpl_table(MAPS[name]) is not None else DEFAULT_MAP
+    _current = name if available(name) else DEFAULT_MAP
     return _current
 
 
 def current_map():
     return _current
+
+
+def available(name):
+    """Whether map *name* can be drawn: the default always, the others with matplotlib."""
+    return name in MAPS and _mpl_table(MAPS[name], 2) is not None
 
 
 def _mpl_table(name, size=SIZE):

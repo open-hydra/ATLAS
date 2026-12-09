@@ -383,6 +383,10 @@ class AtlasMainWindow(QWidget):
             action = map_menu.addAction(name + (" (default)" if name == fieldcolors.DEFAULT_MAP else ""))
             action.setCheckable(True)
             action.setChecked(name == fieldcolors.current_map())
+            if not fieldcolors.available(name):
+                # without matplotlib only the default map can be drawn: say so, do not pretend
+                action.setEnabled(False)
+                action.setToolTip("Needs matplotlib: conda install -n ct-env matplotlib")
             action.triggered.connect(lambda _checked=False, n=name: self.set_colour_map(n))
             group.addAction(action)
             self._map_actions[name] = action

@@ -17,7 +17,7 @@ of the case.
 
 ## Launching
 
-The GUI runs in the `ct-env` conda environment (it needs `pyqt`, `pyvista` and
+The GUI runs in the `ct-env` conda environment (it needs `pyqt`, `pyvista`, `matplotlib` and
 `pyvistaqt`, which are listed in `ct-env.yaml`):
 
 ```bash
