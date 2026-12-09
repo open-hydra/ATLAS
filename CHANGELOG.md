@@ -9,8 +9,9 @@ All notable changes to ATLAS are listed here. The format follows
 
 - `chimera-cut`: a conservative overset coupling. The finer of two overlapping blocks cuts the other; BCB writes
   `105`/`106` and `<prefix>cut.txt`; MDB refuses such a mesh, `check-bc.py` and the GUI read the records. BCB stops
-  when the cut region reaches a connection, periodic or 3-D sector face of the cut block, as the solvers do at
-  set-up. See [Block Connectivity](docs/user-guide/bcb/connectivity.md#chimera-cut).
+  when the cut region reaches a connection, periodic or 3-D sector face of the cut block, or, with a gas phase, an
+  inlet or outlet, as the solvers do at set-up. See
+  [Block Connectivity](docs/user-guide/bcb/connectivity.md#chimera-cut).
 
 ### Fixed
 

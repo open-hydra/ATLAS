@@ -1012,9 +1012,10 @@ set_tests_properties(IG-cut-geometries PROPERTIES
 # check_cut_refusals.py writes one deck per refusal (grid levels, BC-chimera off, one block, chimera beside the cut,
 # phases, a coarse block inside a fine one, a narrow overlap, three blocks, faces inside the overlap, a facelet in no
 # block, a face partly outside the owner, chained pairs sharing cells, the cut region on a connection, periodic or
-# sector face): exit status 1, the message, no bc.txt or cut.txt; and decks cut to the end (a chimera face toward
-# another phase, chained pairs three cells apart, two owners, two cut blocks, two phase files, a coarse owner, a
-# connection on group partners, a connection on uncovered cut cells of a dispersed-only pair).
+# sector face, or on an inlet or outlet): exit status 1, the message, no bc.txt or cut.txt; and decks cut to the end
+# (a chimera face toward another phase, chained pairs three cells apart, two owners, two cut blocks, two phase files, a
+# coarse owner, a connection on group partners, a connection on uncovered cut cells of a dispersed-only pair, an inlet
+# beside the cut region, an inlet on it in a dispersed-only pair).
 add_test(
     NAME    IG-cut-refusals
     COMMAND python3 -B check_cut_refusals.py ${CMAKE_SOURCE_DIR}/ATLAS.sh

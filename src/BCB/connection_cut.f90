@@ -709,12 +709,13 @@ contains
     ! The cut region of each pair (the cells of G it cuts, retires or merges) against the boundary records of G that
     ! the solvers refuse there at set-up. A pair that solves a gas phase (its file is MOSE's): a connection or periodic
     ! record (101, 201) on a cut or retired cell (the partner of a group, a whole cell, may carry one); on a 3-D mesh a
-    ! record 200, whose two k faces the solver joins as a sector, on a cut, retired or merged cell. A pair of dispersed
-    ! phases only (ICE's files): a 101 or 201 record on a retired cell, or on a cut cell whose face the cut file lists
-    ! (covered in part). Every record of these types has its twin on the other side of its pair of faces, so the cell
-    ! behind each facelet of G is the one tested.
+    ! record 200, whose two k faces the solver joins as a sector, on a cut, retired or merged cell; an inflow or outflow
+    ! record (401-408, 410, 420) on a cut, retired or merged cell, a boundary that both blocks end on included. A pair of
+    ! dispersed phases only (ICE's files): a 101 or 201 record on a retired cell, or on a cut cell whose face the cut
+    ! file lists (covered in part); ICE takes an inlet or outlet there. Every record of a connection, periodic or 200
+    ! type has its twin on the other side of its pair of faces, so the cell behind each facelet of G is the one tested.
     subroutine check_cut_region()
-      integer :: p2, f, m, n, inner(3), cl, code, pp, nconn, naxis, tconn
+      integer :: p2, f, m, n, inner(3), cl, code, pp, nconn, naxis, nflow, tconn, tflow
       logical :: gas, grouped
       character(len=40) :: how
       do p2 = 1, size(pairs)
@@ -727,15 +728,19 @@ contains
           do f = 1, blk(q%G)%nfaces
             nconn = 0
             naxis = 0
+            nflow = 0
             tconn = 0
+            tflow = 0
             do n = 1, blk(q%G)%face(f)%Nn
               do m = 1, blk(q%G)%face(f)%Nm
                 call fmn2ijk(f, m, n, blk(q%G)%dim(1), blk(q%G)%dim(2), blk(q%G)%dim(3), inner(1), inner(2), inner(3))
                 cl = r%cls(inner(1), inner(2), inner(3))
                 grouped = r%grp(inner(1), inner(2), inner(3)) > 0
                 if (cl == 0 .and. .not. grouped) cycle
-                ! the code of the facelet in the files of the pair's phases (bc%gp_id, as the writers print it)
+                ! the code of the facelet in the gas file, as the writer prints it (gp_id, else ig_id); a connection,
+                ! periodic or 200 code is gp_id, the same in the files of every phase
                 code = blk(q%G)%face(f)%center(m,n)%bc%gp_id
+                if (code == 0) code = blk(q%G)%face(f)%center(m,n)%bc%ig_id
                 if (code == 101 .or. code == 201) then
                   if ((gas .and. cl >= 1) .or. cl == 2 .or. (cl == 1 .and. listed_face(r, f, inner))) then
                     nconn = nconn + 1
@@ -743,6 +748,9 @@ contains
                   endif
                 elseif (code == 200 .and. gas .and. mesh_cfg%meshType == 3) then
                   naxis = naxis + 1
+                elseif (gas .and. ((code >= 401 .and. code <= 408) .or. code == 410 .or. code == 420)) then
+                  nflow = nflow + 1
+                  if (tflow == 0) tflow = code
                 endif
               enddo
             enddo
@@ -761,6 +769,13 @@ contains
               write(t,'(A,I0,A,I0,A,I0,A,I0,A,I0,A)') '[ERROR] chimera-cut: block ', q%G, ' face ', f, ': ', naxis, &
                 ' facelets of type 200 lie on cells of block ', q%G, ' that block ', q%H, ' cuts, retires or merges: '// &
                 'on a 3-D mesh the cut region may not reach the k faces joined as a sector (axisymmetric, 200)'
+              call refuse(t)
+            endif
+            if (nflow > 0) then
+              write(t,'(A,I0,A,I0,A,I0,A,I0,A,I0,A,I0,A)') '[ERROR] chimera-cut: block ', q%G, ' face ', f, ': ', &
+                nflow, ' facelets of the inflow or outflow type ', tflow, ' lie on cells of block ', q%G, ' that block ', &
+                q%H, ' cuts, retires or merges: an inlet or outlet may not lie on the cut region (a boundary that both '// &
+                'blocks end on included)'
               call refuse(t)
             endif
           enddo

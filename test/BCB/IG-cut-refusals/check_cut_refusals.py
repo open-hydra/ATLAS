@@ -51,6 +51,12 @@ IG-cut-known-answer), changed as each deck says.
                   periodic face, which it covers in part on 4 cut cells
   sector-cut      G = [0, 1]^3, its k faces axisymmetric (200, a 3-D mesh: a sector), H from z = 0.2: 4 cut cells
                   behind the k-min face
+  inlet-shared    G = [0, 2] x [0, 1]^2 (8 x 4 x 4 cells), H = [0, 0.6] x [0.25, 0.75]^2 (cells 0.1): both x-min faces
+                  one inlet (404), on 8 cut and 4 retired cells of G
+  inlet-cut       the same with H from x = 0.2, which does not reach the inlet: 12 cut cells behind it
+  inlet-partner   H = [0.3, 0.8] x [0, 1]^2 (cells 0.1 x 0.25 x 0.25): the 16 cells behind the inlet are the partners of
+                  groups (whole cells, merged with the small cut cells next to them)
+  outlet-shared   the outlet (406) at x = 2 that G and H = [1.4, 2] x [0.25, 0.75]^2 end on
 Cut to the end:
   chimera-104     a block of another phase inside G, its faces declared chimera (records 104): legal beside the cut
   chain-apart     the chain with C from 1.9: the two overlaps in B lie three cells apart
@@ -66,6 +72,8 @@ Cut to the end:
   connection-partner G1, G2 as connection-cut, H = [0.3, 0.72] x [0, 1]^2: the 16 cells of G1 behind the connection are
                   the partners of groups (whole cells, which may carry one)
   connection-drop connection-cut with one dispersed phase: the cut cells behind the connection keep that face whole
+  inlet-apart     inlet-cut with H from x = 0.55: the cells behind the inlet are neither cut nor merged
+  inlet-drop      inlet-shared with one dispersed phase, whose inlet may lie on the cut region
 Every deck cut to the end passes scripts/check-cut.py, its cut file is in the line orders of the format, and line 2
 gives the largest ru of the phase's pairs with its snap as the [LOG] lines print them.
 
@@ -150,6 +158,12 @@ def decks():
     gper = {'gper': {'type': 'periodic', 'faces': '3 4'}}
     drop = dict(phases={'drop': DROP}, block_phase={1: 'drop', 2: 'drop', 3: 'drop'})
     region = ': the cut region may not reach a connection or periodic face of the cut block'
+    flow = ' cuts, retires or merges: an inlet or outlet may not lie on the cut region (a boundary that both blocks ' \
+        'end on included)'
+    inl = {'inl': {'type': 'inlet', 'g': '10.0', 'T': '300.0', 'yAir': '1.0'}}
+    dinl = {'dinl': {'type': 'inlet', 'drop-gp': '10.0', 'drop-Tp': '300.0', 'drop-Vp': '10.0', 'drop-alphap': '0.0',
+                     'drop-dp': '1e-5', 'drop-sigmap': '0.0', 'drop-distribution': 'Normal'}}
+    outl = {'outl': {'type': 'outlet', 'p': '1.0e5'}}
     refused = [
         ('mg-levels', [G(), H((4, 4, 4))], {1: EXT, 2: CUT}, dict(params={'MG-levels': 2}),
          [E + 'MG-levels = 2 in [ATLAS-Parameters]: a mesh with chimera-cut faces is written for one grid level '
@@ -265,6 +279,22 @@ def decks():
          {1: but(EXT, f5='axisymmetric', f6='axisymmetric'), 2: CUT}, {},
          [E + 'block 1 face 5: 4 facelets of type 200 lie on cells of block 1 that block 2 cuts, retires or merges: on '
           'a 3-D mesh the cut region may not reach the k faces joined as a sector (axisymmetric, 200)']),
+        ('inlet-shared', [X, box((0.0, 0.25, 0.25), 0.1, (6, 5, 5))], {1: but(EXT, f1='inl'), 2: but(CUT, f1='inl')},
+         dict(sections=inl),
+         [E + 'block 1 face 1: 12 facelets of the inflow or outflow type 404 lie on cells of block 1 that block 2' +
+          flow]),
+        ('inlet-cut', [X, box((0.2, 0.25, 0.25), 0.1, (5, 5, 5))], {1: but(EXT, f1='inl'), 2: CUT},
+         dict(sections=inl),
+         [E + 'block 1 face 1: 12 facelets of the inflow or outflow type 404 lie on cells of block 1 that block 2' +
+          flow]),
+        ('inlet-partner', [X, box((0.3, 0.0, 0.0), (0.1, 0.25, 0.25), (5, 4, 4))],
+         {1: but(EXT, f1='inl'), 2: but(EXT, f1='chimera-cut', f2='chimera-cut')}, dict(sections=inl),
+         [E + 'block 1 face 1: 16 facelets of the inflow or outflow type 404 lie on cells of block 1 that block 2' +
+          flow]),
+        ('outlet-shared', [X, box((1.4, 0.25, 0.25), 0.1, (6, 5, 5))], {1: but(EXT, f2='outl'), 2: but(CUT, f2='outl')},
+         dict(sections=outl),
+         [E + 'block 1 face 2: 12 facelets of the inflow or outflow type 406 lie on cells of block 1 that block 2' +
+          flow]),
     ]
     cut = [
         ('chimera-104', [G(), H(), C], {1: EXT, 2: CUT, 3: {f: 'chimera' for f in range(1, 7)}},
@@ -283,6 +313,10 @@ def decks():
          {**joined, 3: but(EXT, f1='chimera-cut', f2='chimera-cut')}, {}, [(3, 1)]),
         ('connection-drop', G1G2 + [box((0.3, 0.3, 0.3), 0.1, (5, 4, 4))], {**joined, 3: CUT},
          dict(prefix='drop', **drop), [(3, 1)]),
+        ('inlet-apart', [X, box((0.55, 0.25, 0.25), 0.1, (6, 5, 5))], {1: but(EXT, f1='inl'), 2: CUT},
+         dict(sections=inl), [(2, 1)]),
+        ('inlet-drop', [X, box((0.0, 0.25, 0.25), 0.1, (6, 5, 5))], {1: but(EXT, f1='dinl'), 2: but(CUT, f1='dinl')},
+         dict(prefix='drop', sections=dinl, **drop), [(2, 1)]),
     ]
     return refused, cut
 
@@ -312,8 +346,8 @@ def main(atlas):
         print('  %-15s exit %d: %s' % (name, rc, stop[0] if stop else '(no [ERROR] line)'))
     for name, blocks, faces, opts, deck_pairs in cut:
         d = '_run-' + name
-        cd.write_deck(d, blocks, faces, sections={'adiabatic': cd.WALL}, phases=opts.get('phases'),
-                      block_phase=opts.get('block_phase'))
+        cd.write_deck(d, blocks, faces, sections=dict({'adiabatic': cd.WALL}, **opts.get('sections', {})),
+                      phases=opts.get('phases'), block_phase=opts.get('block_phase'))
         rc, log = cd.run_bcb(atlas, d)
         check(rc == 0, '%s: BCB exit %d' % (name, rc))
         if rc != 0:
