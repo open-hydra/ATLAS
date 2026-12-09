@@ -27,7 +27,7 @@ Hydr<strong>A</strong> <strong>S</strong>olvers</p>
 
 <div class="atlas-hero__shot" markdown>
 
-![The ATLAS GUI on the nozzle of the Quick Start: the nozzle law and the pressure field ICB wrote](user-guide/images/gui-initial-field.png)
+![The ATLAS GUI on a methane–oxygen combustion chamber: the temperature field ICB interpolated from a 3-D solution onto the 53 blocks of the mesh](user-guide/images/gui-lumen.png)
 
 </div>
 
