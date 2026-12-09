@@ -804,7 +804,7 @@ class ICBPanel(QWidget):
             return {}
         low, high = bounds
         signed = fieldcolors.is_signed(low, high)
-        table = fieldcolors.diverging(dark) if signed else fieldcolors.sequential(dark)
+        table = fieldcolors.table(signed, dark)
         label, unit = icfield.describe(name)
         absent = [b for b in range(1, len(mesh) + 1) if b not in field.blocks]
         if absent:
