@@ -143,7 +143,11 @@ What BCB writes, besides the records of the other faces:
 - `105` on the owner's facelets: the donors of its two ghost layers are cells of the cut block that are not retired
   (a merged pair of cells counts once, at its first cell in `(k, j, i)` order), with positive weights summing to 1;
 - `106` on the cut block's facelets: the donors are cells of the owner, interior or in its first ghost layer across
-  one face (never an edge or corner ghost cell), with trilinear weights summing to 1;
+  one face (never an edge or corner ghost cell), with trilinear weights summing to 1. The cell behind a `106`
+  facelet is cut or retired, never untouched (merged or not): the owner covers the facelet whole, which puts the part
+  of the cell next to it in its covered volume unless a piece of the owner lies on the facelet, and a piece makes the
+  cell cut (argued from the cut and four probe decks, not tested by a unit test; ICE stops on a `106` record on an
+  uncut cell when it reads the files);
 - `<prefix>cut.txt` beside `<prefix>bc.txt`: the cut cells and their open volume and centroid, the faces of the cut
   cells whose open part is not the whole face, the pieces, and the retired cells with their donors in the owner
   (format in [Output Files](./output.md#the-cut-file)). A phase without a pair gets no `cut.txt`, and a stale one is
