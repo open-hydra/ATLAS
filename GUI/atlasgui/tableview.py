@@ -412,7 +412,7 @@ class TablesView(QWidget):
         low, high = (float(finite.min()), float(finite.max())) if finite.size else (0.0, 1.0)
         signed = fieldcolors.is_signed(low, high)
         dark = self._mode() == "dark"
-        table = fieldcolors.diverging(dark) if signed else fieldcolors.sequential(dark)
+        table = fieldcolors.table(signed, dark)
         colours = fieldcolors.colours(values.ravel(order="F"), low, high, table, signed,
                                       missing=(128, 128, 128))
         colours = colours.reshape(values.shape + (3,), order="F")

@@ -1287,7 +1287,7 @@ contains
     if (present(filename)) then
       fileout = filename
     else
-      fileout = 'docs/user-guide/bcb/input-reference.md'
+      fileout = 'bcb-input.md'
     endif
 
     call input_keys_snapshot(bcb_registry, 'BCB')

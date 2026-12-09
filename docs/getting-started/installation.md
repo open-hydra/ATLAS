@@ -140,8 +140,8 @@ Unless `--no-conda` is given, `install.sh build` runs:
 conda env create -f ct-env.yaml
 ```
 
-The environment `ct-env` holds Python with NumPy, Cantera and CoolProp, PyQt, PyVista and pyvistaqt (the GUI),
-Matplotlib (KAnT plots), Ninja, and the editable installs of PiNeR and CEA (`lib/PiNeR` and `lib/cea`, or the
+The environment `ct-env` holds Python with NumPy, Cantera and CoolProp, PyQt, PyVista, pyvistaqt and Matplotlib (the GUI;
+Matplotlib also draws the KAnT plots), Ninja, and the editable installs of PiNeR and CEA (`lib/PiNeR` and `lib/cea`, or the
 clones given with `--include-piner` and `--include-cea`).
 
 `ATLAS GPB`, `ATLAS KAnT` and `ATLAS GUI` activate it for the run. Two variables change that:

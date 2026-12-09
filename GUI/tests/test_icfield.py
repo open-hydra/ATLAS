@@ -91,6 +91,43 @@ class TestScales(unittest.TestCase):
         self.assertFalse(fieldcolors.is_signed(0, 2))
 
 
+class TestColourMaps(unittest.TestCase):
+
+    def tearDown(self):
+        fieldcolors.set_map(fieldcolors.DEFAULT_MAP)
+
+    def test_default_is_the_blue_scales(self):
+        self.assertEqual(fieldcolors.set_map("no such map"), fieldcolors.DEFAULT_MAP)
+        for dark in (False, True):
+            np.testing.assert_array_equal(fieldcolors.table(False, dark), fieldcolors.sequential(dark))
+            np.testing.assert_array_equal(fieldcolors.table(True, dark), fieldcolors.diverging(dark))
+
+    def test_without_matplotlib_only_the_default(self):
+        saved = sys.modules.get("matplotlib", None)
+        sys.modules["matplotlib"] = None              # import matplotlib now raises ImportError
+        try:
+            self.assertTrue(fieldcolors.available(fieldcolors.DEFAULT_MAP))
+            for name in fieldcolors.MAPS:
+                if name != fieldcolors.DEFAULT_MAP:
+                    self.assertFalse(fieldcolors.available(name), name)
+                    self.assertEqual(fieldcolors.set_map(name), fieldcolors.DEFAULT_MAP, name)
+        finally:
+            if saved is None:
+                del sys.modules["matplotlib"]
+            else:
+                sys.modules["matplotlib"] = saved
+
+    def test_every_map_gives_a_table(self):
+        for name in fieldcolors.MAPS:
+            chosen = fieldcolors.set_map(name)
+            for signed in (False, True):
+                table = fieldcolors.table(signed)
+                self.assertEqual(table.shape, (fieldcolors.SIZE, 3), name)
+                self.assertEqual(table.dtype, np.uint8, name)
+            if chosen != fieldcolors.DEFAULT_MAP:     # a map of matplotlib: not the blue one
+                self.assertFalse(np.array_equal(fieldcolors.table(False), fieldcolors.sequential()), name)
+
+
 class TestReading(unittest.TestCase):
 
     def setUp(self):

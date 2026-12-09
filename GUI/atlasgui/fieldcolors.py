@@ -4,11 +4,17 @@
 The rules are the data-viz ones the GUI follows elsewhere: a magnitude takes
 one hue, from light to dark -- the blue ramp of the reference palette, steps
 100 to 700 -- and a signed quantity two hues of the same lightness step for
-step, blue below zero and red above, about a neutral grey; never a rainbow.
+step, blue below zero and red above, about a neutral grey.
 On a dark background both flip: the end that means *little* (the low end, or
 zero) is the one closest to the background, so it recedes.  The steps are
 interpolated in OKLab, where equal steps look equal, and the red arm is the
 blue one turned to the red hue at the same lightness.  No Qt here.
+
+That is the default map, ``Blue``.  The user may choose another (Display >
+Colour map, remembered): one of matplotlib's (offered only when matplotlib
+is installed), the same on light and dark
+backgrounds, for signed and unsigned quantities alike (a signed one keeps its
+range symmetric about zero).
 """
 
 from __future__ import annotations
@@ -117,6 +123,60 @@ def diverging(dark=False, size=SIZE):
     red = np.array([_turn(c, RED_HUE) for c in arm])
     middle = to_oklab(hex_rgb(MIDPOINT[dark]))
     return _ramp(np.vstack([blue[::-1], middle, red]), size)
+
+
+# ------------------------------------------------------------- colour maps
+DEFAULT_MAP = "Blue"
+# the maps offered: label -> matplotlib name (None: the scales above)
+MAPS = {
+    "Blue": None,
+    "Viridis": "viridis",
+    "Plasma": "plasma",
+    "Inferno": "inferno",
+    "Magma": "magma",
+    "Cividis": "cividis",
+    "Turbo": "turbo",
+    "Cool-warm": "coolwarm",
+    "Grey": "gray",
+}
+_current = DEFAULT_MAP
+
+
+def set_map(name):
+    """Make map *name* the one :func:`table` gives (an unknown name: the
+    default)."""
+    global _current
+    _current = name if available(name) else DEFAULT_MAP
+    return _current
+
+
+def current_map():
+    return _current
+
+
+def available(name):
+    """Whether map *name* can be drawn: the default always, the others with matplotlib."""
+    return name in MAPS and _mpl_table(MAPS[name], 2) is not None
+
+
+def _mpl_table(name, size=SIZE):
+    if name is None:
+        return np.zeros((size, 3), dtype=np.uint8)      # the built-in scales
+    try:
+        from matplotlib import colormaps
+    except ImportError:          # no matplotlib: the built-in scales only
+        return None
+    rgba = colormaps[name](np.linspace(0.0, 1.0, size))
+    return np.clip(np.rint(rgba[:, :3] * 255), 0, 255).astype(np.uint8)
+
+
+def table(signed, dark=False, size=SIZE):
+    """The colours of a quantity on the map chosen: :func:`diverging` or
+    :func:`sequential` for the default map, else the map itself."""
+    name = MAPS.get(_current)
+    if name is None:
+        return diverging(dark, size) if signed else sequential(dark, size)
+    return _mpl_table(name, size)
 
 
 def colours(values, low, high, table, diverging_scale=False, missing=(128, 128, 128)):

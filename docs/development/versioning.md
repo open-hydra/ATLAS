@@ -2,8 +2,8 @@
 
 ATLAS follows [Semantic Versioning 2.0.0](https://semver.org/), as ORION, OSLO, FLINT, MOSE and ICE do:
 a release is a tag `vX.Y.Z` on `main`, and its changes are listed in
-[CHANGELOG.md](https://github.com/open-hydra/ATLAS/blob/main/CHANGELOG.md). Before 1.0.0 a breaking
-change raises `Y`, anything else `Z`.
+[CHANGELOG.md](https://github.com/open-hydra/ATLAS/blob/main/CHANGELOG.md). A breaking change raises
+`X`, a new feature `Y`, a fix `Z`.
 
 ## How ATLAS requires its libraries
 
@@ -54,9 +54,9 @@ An external FiNeR (`-DFETCHCONTENT_SOURCE_DIR_FINER`, `install.sh --include-fine
 Hydra builds ATLAS with the same ORION as its solvers. When hydra selects ORION with SemVerDeps,
 ATLAS's requirement is checked against that release, so:
 
-- a new **major** of ORION in ATLAS's requirement is a major (before 1.0.0, minor) release of ATLAS;
-- a later **minor** (from ORION `2.1` to `2.2`) is a minor (before 1.0.0, patch) release;
-- another FiNeR or CEA release is a major (before 1.0.0, minor) release of ATLAS.
+- a new **major** of ORION in ATLAS's requirement is a major release of ATLAS;
+- a later **minor** (from ORION `2.1` to `2.2`) is a minor release;
+- another FiNeR or CEA release is a major release of ATLAS.
 
 ## Making a release
 

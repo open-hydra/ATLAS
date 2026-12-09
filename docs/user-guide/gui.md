@@ -27,8 +27,10 @@ python GUI/ATLAS_GUI.py [mesh] [--ini input.ini | --case folder]
 
 The window opens fitted to the screen. **Display** (top right) sets the
 **text size** — 100 % is fitted to the screen, and Ctrl/Cmd +, Ctrl/Cmd − and
-Ctrl/Cmd 0 change it from anywhere — and the **colour theme**; both are
-remembered. On a narrow window the header buttons keep only their icons, with
+Ctrl/Cmd 0 change it from anywhere —, the **colour theme**, and the **colour
+map** of the fields (the initial field and the GPB tables): *Blue*, the default,
+or one of matplotlib's (Viridis, Plasma, Inferno, Magma, Cividis, Turbo,
+Cool-warm, Grey). All three are remembered. On a narrow window the header buttons keep only their icons, with
 the label as tooltip. The window is never smaller than 1080 × 640 at 100 %
 text (more at a larger size, never more than the screen has), and a page that
 does not fit what it is given scrolls — a card is never squeezed over

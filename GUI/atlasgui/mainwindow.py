@@ -36,7 +36,7 @@ from PyQt6.QtWidgets import (
     QTableWidgetItem, QTextEdit, QVBoxLayout, QWidget,
 )
 
-from . import bcfile, filekeys, icfield, icons, preferences, runner, tables
+from . import bcfile, fieldcolors, filekeys, icfield, icons, preferences, runner, tables
 from . import theme as thememod
 from .bcbpanel import BCBPanel
 from .bcmodel import ATLAS_PARAM_KEYS
@@ -132,6 +132,7 @@ class AtlasMainWindow(QWidget):
             self._text_size = 1.0
         if self._text_size not in thememod.TEXT_SIZES:
             self._text_size = 1.0
+        fieldcolors.set_map(self.settings.value("colour-map", fieldcolors.DEFAULT_MAP))
         self._screen_scale = thememod.screen_scale(QApplication.primaryScreen())
         self.kit = UIKit(self)
 
@@ -340,7 +341,7 @@ class AtlasMainWindow(QWidget):
         leave no room for the Boundaries view tools on a laptop screen."""
         button = self.kit.button(
             "Display", None, "contrast", compactable=True,
-            tip="Text size and colour theme (both remembered).")
+            tip="Text size, colour theme and colour map (all remembered).")
         menu = QMenu(button)
 
         text_menu = menu.addMenu("Text size")
@@ -372,6 +373,23 @@ class AtlasMainWindow(QWidget):
         self._theme_menu = menu.addMenu("Theme")
         self._theme_group = None
         self._fill_theme_menu()
+
+        map_menu = menu.addMenu("Colour map")
+        map_menu.setToolTip("The colours of the fields: the ICB field and the GPB tables")
+        map_menu.setToolTipsVisible(True)
+        group = QActionGroup(map_menu)
+        self._map_actions = {}
+        for name in fieldcolors.MAPS:
+            action = map_menu.addAction(name + (" (default)" if name == fieldcolors.DEFAULT_MAP else ""))
+            action.setCheckable(True)
+            action.setChecked(name == fieldcolors.current_map())
+            if not fieldcolors.available(name):
+                # without matplotlib only the default map can be drawn: say so, do not pretend
+                action.setEnabled(False)
+                action.setToolTip("Needs matplotlib: conda install -n ct-env matplotlib")
+            action.triggered.connect(lambda _checked=False, n=name: self.set_colour_map(n))
+            group.addAction(action)
+            self._map_actions[name] = action
 
         menu.addSeparator()
         settings = menu.addAction("Settings…")
@@ -1547,6 +1565,15 @@ class AtlasMainWindow(QWidget):
 
     def apply_theme(self, name):
         self.set_appearance(name, self._text_size)
+
+    def set_colour_map(self, name):
+        """Colour the fields on map *name* (``fieldcolors.MAPS``), and remember it."""
+        name = fieldcolors.set_map(name)
+        if name in getattr(self, "_map_actions", {}):
+            self._map_actions[name].setChecked(True)
+        self.settings.setValue("colour-map", name)
+        self.gpb_panel.refresh()
+        self.icb_panel.refresh()
 
     def set_text_size(self, size):
         """Scale the text and the controls by *size* (1.0 = fitted to the screen)."""

@@ -8,7 +8,7 @@ dependencies:
 - coolprop
 - ipython  # optional (needed for nicer interactive command line)
 - jupyter  # optional (needed for Jupyter Notebook)
-- matplotlib  # optional (needed for plots)
+- matplotlib  # needed by the GUI (pyvista imports it; its colour maps) and for plots
 - pyqt  # optional (needed for the BCB / GPB GUIs)
 - pyvista  # optional (needed for the BCB GUI 3-D mesh viewport)
 - pyvistaqt  # optional (needed for the BCB GUI 3-D mesh viewport)

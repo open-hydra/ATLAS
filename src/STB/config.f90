@@ -203,7 +203,7 @@ contains
                            'Rule of the 3D remap: covered gives the whole power of a donor cell to the part the blocks'// &
                            ' cover (the power of every touched donor cell is conserved: a field with no power outside'// &
                            ' the blocks); fraction gives the volume fraction of it (the blocks are a part, e.g. a'// &
-                           ' symmetry sector, of a field with power outside them).', 'covered,fraction', .false.)
+                           ' symmetry sector, of a field with power outside them).', 'covered<br>fraction', .false.)
     end subroutine add_source_entries
 
   end subroutine write_stb_registry_markdown
