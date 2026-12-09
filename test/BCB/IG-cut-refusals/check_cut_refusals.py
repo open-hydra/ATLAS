@@ -1,4 +1,4 @@
-"""IG-cut-refusals: the meshes BCB refuses to cut, one deck each, and two it cuts though they look alike.
+"""IG-cut-refusals: the meshes BCB refuses to cut, one deck each, and some it cuts though they look alike.
 
 Every refused deck must end BCB with exit status 1, print its message (whole lines; a line naming a point is
 compared up to the point and from it), and write no bc.txt and no cut.txt. The boxes: G = [0, 2]^3 of 8^3 cells,
@@ -43,6 +43,14 @@ IG-cut-known-answer), changed as each deck says.
   phase-sets-off  BC-chimera = false, two phase sets: G, H solve gas, a pair at x = 5 solves air (G2 = [5, 6] x
                   [0, 1]^2, 4^3 cells; H2 = [5.55, 6] x [0, 1]^2, 6 x 10 x 10 cells, its x-min face chimera-cut): every
                   block is named by its deck number (H2 is block 4, the second block of air)
+  connection-cut  G1 = [0, 1]^3 and G2 = [1, 2] x [0, 1]^2 (4^3 cells each) joined by a connection at x = 1, H =
+                  [0.3, 0.8] x [0.3, 0.7]^2 (cells 0.1) inside G1: 4 cells of G1 behind the connection are cut
+  periodic-cut    G = [0, 1]^3 (4^3 cells), its y faces a periodic pair, H = [0.3, 0.7] x [0.2, 0.6] x [0.3, 0.7]:
+                  4 cells behind the y-min face are cut
+  periodic-drop   one dispersed phase; H = [0.3, 0.7] x [0, 0.6] x [0.3, 0.7], its y-min face a symmetry on G's
+                  periodic face, which it covers in part on 4 cut cells
+  sector-cut      G = [0, 1]^3, its k faces axisymmetric (200, a 3-D mesh: a sector), H from z = 0.2: 4 cut cells
+                  behind the k-min face
 Cut to the end:
   chimera-104     a block of another phase inside G, its faces declared chimera (records 104): legal beside the cut
   chain-apart     the chain with C from 1.9: the two overlaps in B lie three cells apart
@@ -55,6 +63,9 @@ Cut to the end:
   coarse-facelets G = [0, 2] x [0, 1]^2 graded to cells of 0.004 around (1.026, 0.475, 0.475), H = [0.5, 1] x
                   [0.25, 0.75]^2 (cells 0.05) owns the overlap and is 12.5 times coarser than G on 20 facelets of its
                   x-max face: the WARNING prints the ratio in full (ru 8.9: the snap is 64 eps max|X|)
+  connection-partner G1, G2 as connection-cut, H = [0.3, 0.72] x [0, 1]^2: the 16 cells of G1 behind the connection are
+                  the partners of groups (whole cells, which may carry one)
+  connection-drop connection-cut with one dispersed phase: the cut cells behind the connection keep that face whole
 Every deck cut to the end passes scripts/check-cut.py, its cut file is in the line orders of the format, and line 2
 gives the largest ru of the phase's pairs with its snap as the [LOG] lines print them.
 
@@ -73,6 +84,7 @@ CUT = {f: 'chimera-cut' for f in range(1, 7)}
 WALLS = {f: 'adiabatic' for f in range(1, 7)}
 AIR = 'ideal-gas phase\nAir 28.959999\n'
 GAS2 = 'ideal-gas phase\ndummy 10.0\n'
+DROP = 'condensed-dispersed\ndummy 1\n'
 E = '[ERROR] chimera-cut: '
 
 
@@ -132,6 +144,12 @@ def decks():
         'made of connected blocks is not supported in this version)'
     xs = [0.0, 0.25, 0.5, 0.75, 1.0] + [1.0 + 0.004 * i for i in range(1, 26)] + [1.25, 1.5, 1.75, 2.0]
     ys = [0.0, 0.25, 0.465, 0.469, 0.473, 0.477, 0.481, 0.75, 1.0]
+    G4 = box((0.0, 0.0, 0.0), 0.25, (4, 4, 4))
+    G1G2 = [G4, box((1.0, 0.0, 0.0), 0.25, (4, 4, 4))]
+    joined = {1: but(EXT, f2='connection'), 2: but(EXT, f1='connection')}
+    gper = {'gper': {'type': 'periodic', 'faces': '3 4'}}
+    drop = dict(phases={'drop': DROP}, block_phase={1: 'drop', 2: 'drop', 3: 'drop'})
+    region = ': the cut region may not reach a connection or periodic face of the cut block'
     refused = [
         ('mg-levels', [G(), H((4, 4, 4))], {1: EXT, 2: CUT}, dict(params={'MG-levels': 2}),
          [E + 'MG-levels = 2 in [ATLAS-Parameters]: a mesh with chimera-cut faces is written for one grid level '
@@ -232,6 +250,21 @@ def decks():
          ['[ERROR] block 2 face 1 ([chimera-cut' + off + '25 of its cells would be written 100, a code no solver reads',
           '[ERROR] block 4 face 1 ([chimera-cut' + off + '100 of its cells would be written 100, a code no solver '
           'reads']),
+        ('connection-cut', G1G2 + [box((0.3, 0.3, 0.3), 0.1, (5, 4, 4))], {**joined, 3: CUT}, {},
+         [E + 'block 1 face 2: 4 facelets of the connection type 101 lie on cells of block 1 that block 3 cuts or '
+          'retires' + region]),
+        ('periodic-cut', [G4, box((0.3, 0.2, 0.3), 0.1, (4, 4, 4))], {1: but(EXT, f3='gper', f4='gper'), 2: CUT},
+         dict(sections=gper),
+         [E + 'block 1 face 3: 4 facelets of the connection type 201 lie on cells of block 1 that block 2 cuts or '
+          'retires' + region]),
+        ('periodic-drop', [G4, box((0.3, 0.0, 0.3), 0.1, (4, 6, 4))],
+         {1: but(EXT, f3='gper', f4='gper'), 2: but(CUT, f3='symmetry')}, dict(sections=gper, **drop),
+         [E + 'block 1 face 3: 4 facelets of the connection type 201 lie on cells of block 1 that block 2 retires, or '
+          'cuts across this face' + region]),
+        ('sector-cut', [G4, box((0.3, 0.3, 0.2), 0.1, (4, 4, 4))],
+         {1: but(EXT, f5='axisymmetric', f6='axisymmetric'), 2: CUT}, {},
+         [E + 'block 1 face 5: 4 facelets of type 200 lie on cells of block 1 that block 2 cuts, retires or merges: on '
+          'a 3-D mesh the cut region may not reach the k faces joined as a sector (axisymmetric, 200)']),
     ]
     cut = [
         ('chimera-104', [G(), H(), C], {1: EXT, 2: CUT, 3: {f: 'chimera' for f in range(1, 7)}},
@@ -246,6 +279,10 @@ def decks():
         ('coarse-facelets', [grid(xs, ys, ys), box((0.5, 0.25, 0.25), 0.05, (10, 10, 10))], {1: EXT, 2: CUT},
          dict(log=['[WARNING] chimera-cut: block 2 owns its overlap with block 1 but is coarser than block 1 on 20 '
                    'of 600 cut facelets (h ratio up to 12.5000): second order is not guaranteed there']), [(2, 1)]),
+        ('connection-partner', G1G2 + [box((0.3, 0.0, 0.0), (0.105, 0.25, 0.25), (4, 4, 4))],
+         {**joined, 3: but(EXT, f1='chimera-cut', f2='chimera-cut')}, {}, [(3, 1)]),
+        ('connection-drop', G1G2 + [box((0.3, 0.3, 0.3), 0.1, (5, 4, 4))], {**joined, 3: CUT},
+         dict(prefix='drop', **drop), [(3, 1)]),
     ]
     return refused, cut
 
@@ -314,14 +351,16 @@ def main(atlas):
             check(not bad3, name + ': gas-cut.txt out of order in ' + bad3)
             print('  %-15s exit 0: %d records 104 in air-bc.txt; gas-cut.txt passes check-cut.py' % (name, n104))
         else:
-            c = cd.read_cut(os.path.join(out, 'cut.txt'))
+            ph = opts.get('prefix', '')
+            fcut = os.path.join(out, (ph + '-' if ph else '') + 'cut.txt')
+            c = cd.read_cut(fcut)
             pairs = c.get('PAIRS', [])
             check([tuple(int(x) for x in p[:2]) for p in pairs] == deck_pairs, name + ': PAIRS %s' % pairs)
-            rc2, txt = cd.run_check(d)
+            rc2, txt = cd.run_check(d, ph)
             check(rc2 == 0, name + ': check-cut.py fails:\n' + txt)
-            bad2 = cd.line2_problem(os.path.join(out, 'cut.txt'), log, deck_pairs)
+            bad2 = cd.line2_problem(fcut, log, deck_pairs)
             check(not bad2, name + ': ' + bad2)
-            bad3 = cd.order_problems(d)
+            bad3 = cd.order_problems(d, ph)
             check(not bad3, name + ': cut.txt out of order in ' + bad3)
             print('  %-15s exit 0: PAIRS %s' % (name, '; '.join(' '.join(p[:2]) for p in pairs)))
     print('IG-cut-refusals: %s (%d failures)' % ('PASSED' if nfail == 0 else 'FAILED', nfail))

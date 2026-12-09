@@ -185,6 +185,14 @@ wall, inlet, outlet, symmetry or axis): there the cut block's facelets of cut ce
 A physical face of one block strictly inside the other (a body inside the overlap), or a connection or periodic face
 of one block inside the other (an owner made of connected blocks), stops BCB.
 
+The **cut region** of a pair is the set of cells of the cut block that the owner cuts or retires, and the whole cells
+merged with a small cut cell (the partners of the groups). It may not reach a `connection` or `periodic` face of the
+cut block: BCB stops on a record `101` or `201` on a cut or retired cell (a partner may carry one), as MOSE does at
+set-up; in a pair that solves dispersed phases only, on a retired cell or on a cut cell whose face the owner covers in
+part, as ICE does. On a 3-D mesh it may not reach a k face declared `axisymmetric` either (`200`, the two k faces
+that MOSE joins as a sector): BCB stops on a record `200` on a cut, retired or merged cell. These stops act on
+`chimera-cut` pairs only: a `chimera` face is not concerned.
+
 BCB stops, naming the block, face or cell, when (a block by its number in the deck, `n` of `[BCB-Block<n>]`; the
 files of a phase number the blocks of that phase in their deck order):
 
@@ -204,6 +212,7 @@ files of a phase number the blocks of that phase in their deck order):
   or in one cut and a donor of the other owner's ghost cells (a donor of both is legal); or a block cut by one block
   and owner of its overlap with another uses the same cells in both (two cut overlaps of one block must not share
   cells);
+- the cut region reaches a `connection`, `periodic` or (3-D) `axisymmetric` face of the cut block (above);
 - a cell of a pair is flat or inverted: its signed volume (the sum over its 24 tetrahedra) is not above `1e-12` of
   the cube of its node-box diagonal;
 - the cells of a pair are too small for their coordinates in double precision (`ru` above `1e6`);

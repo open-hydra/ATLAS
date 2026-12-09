@@ -137,6 +137,23 @@ contains
     endif
   end function record_id
 
+  ! Face f (1 to 6) of the cell inner of the cut block of r is listed in the FACES of the cut (its open part is not the
+  ! whole face)
+  logical function listed_face(r, f, inner)
+    type(cut_result_t), intent(in) :: r
+    integer, intent(in) :: f, inner(3)
+    integer :: key(4), e
+    key = [(f + 1)/2, inner]
+    if (mod(f, 2) == 1) key(key(1) + 1) = key(key(1) + 1) - 1
+    listed_face = .false.
+    do e = 1, r%nface
+      if (all(r%fkey(:,e) == key)) then
+        listed_face = .true.
+        return
+      endif
+    enddo
+  end function listed_face
+
   subroutine refuse(text)
     character(len=*), intent(in) :: text
     write(*,'(A)') trim(text)
@@ -328,6 +345,8 @@ contains
     enddo
     ! across pairs
     call check_across_pairs()
+    ! the boundary records the solvers refuse on the cut region
+    call check_cut_region()
     ! two lines per pair, and the warnings
     do p = 1, size(pairs)
       associate (q => pairs(p))
@@ -686,6 +705,68 @@ contains
         enddo
       enddo
     end subroutine check_across_pairs
+
+    ! The cut region of each pair (the cells of G it cuts, retires or merges) against the boundary records of G that
+    ! the solvers refuse there at set-up. A pair that solves a gas phase (its file is MOSE's): a connection or periodic
+    ! record (101, 201) on a cut or retired cell (the partner of a group, a whole cell, may carry one); on a 3-D mesh a
+    ! record 200, whose two k faces the solver joins as a sector, on a cut, retired or merged cell. A pair of dispersed
+    ! phases only (ICE's files): a 101 or 201 record on a retired cell, or on a cut cell whose face the cut file lists
+    ! (covered in part). Every record of these types has its twin on the other side of its pair of faces, so the cell
+    ! behind each facelet of G is the one tested.
+    subroutine check_cut_region()
+      integer :: p2, f, m, n, inner(3), cl, code, pp, nconn, naxis, tconn
+      logical :: gas, grouped
+      character(len=40) :: how
+      do p2 = 1, size(pairs)
+        associate (q => pairs(p2), r => pairs(p2)%res)
+          gas = .false.
+          do pp = 1, size(blk(q%G)%associated_phase)
+            if (blk(q%G)%associated_phase(pp)%type == 'IG' .or. blk(q%G)%associated_phase(pp)%type == 'RF') &
+              gas = .true.
+          enddo
+          do f = 1, blk(q%G)%nfaces
+            nconn = 0
+            naxis = 0
+            tconn = 0
+            do n = 1, blk(q%G)%face(f)%Nn
+              do m = 1, blk(q%G)%face(f)%Nm
+                call fmn2ijk(f, m, n, blk(q%G)%dim(1), blk(q%G)%dim(2), blk(q%G)%dim(3), inner(1), inner(2), inner(3))
+                cl = r%cls(inner(1), inner(2), inner(3))
+                grouped = r%grp(inner(1), inner(2), inner(3)) > 0
+                if (cl == 0 .and. .not. grouped) cycle
+                ! the code of the facelet in the files of the pair's phases (bc%gp_id, as the writers print it)
+                code = blk(q%G)%face(f)%center(m,n)%bc%gp_id
+                if (code == 101 .or. code == 201) then
+                  if ((gas .and. cl >= 1) .or. cl == 2 .or. (cl == 1 .and. listed_face(r, f, inner))) then
+                    nconn = nconn + 1
+                    if (tconn == 0) tconn = code
+                  endif
+                elseif (code == 200 .and. gas .and. mesh_cfg%meshType == 3) then
+                  naxis = naxis + 1
+                endif
+              enddo
+            enddo
+            if (nconn > 0) then
+              if (gas) then
+                how = ' cuts or retires'
+              else
+                how = ' retires, or cuts across this face'
+              endif
+              write(t,'(A,I0,A,I0,A,I0,A,I0,A,I0,A,I0,2A)') '[ERROR] chimera-cut: block ', q%G, ' face ', f, ': ', &
+                nconn, ' facelets of the connection type ', tconn, ' lie on cells of block ', q%G, ' that block ', q%H, &
+                trim(how), ': the cut region may not reach a connection or periodic face of the cut block'
+              call refuse(t)
+            endif
+            if (naxis > 0) then
+              write(t,'(A,I0,A,I0,A,I0,A,I0,A,I0,A)') '[ERROR] chimera-cut: block ', q%G, ' face ', f, ': ', naxis, &
+                ' facelets of type 200 lie on cells of block ', q%G, ' that block ', q%H, ' cuts, retires or merges: '// &
+                'on a 3-D mesh the cut region may not reach the k faces joined as a sector (axisymmetric, 200)'
+              call refuse(t)
+            endif
+          enddo
+        end associate
+      enddo
+    end subroutine check_cut_region
 
     ! Two pairs cutting X (p1 before p2): no cell of X is cut, retired or a group member in both, nor a donor of one's
     ! 105 ghosts and cut, retired or a group member in the other (a retired cell is itself interpolated, a merged
