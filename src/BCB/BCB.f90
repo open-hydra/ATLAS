@@ -35,8 +35,8 @@ program BCB
   call command_line_argument()
 
   if (write_config_doc) then
-    call write_bcb_registry_markdown()
-    write(*,*) ' BCB input documentation succesfully written'
+    call write_bcb_registry_markdown('bcb-input.md')
+    write(*,*) ' BCB input documentation written to bcb-input.md'
     stop
   endif
 
