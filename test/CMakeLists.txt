@@ -1373,6 +1373,24 @@ set_tests_properties(DP-gsi-keys-refused PROPERTIES
     ENVIRONMENT "${_TEST_ENV}"
 )
 
+# ---- BCB : DP-gsi-pyrolysis (a dispersed phase injected by a pyrolysing fuel, and its binder volume fraction) ----------
+# IG-ablation's mesh, face 3 a pyrolysing fuel (504) in two patches: [fuel-drop] gives drop's inlet keys and
+# binder-volume-fraction 0.94, [fuel-gas] is the unloaded fuel (1.0). The 504 record ends with the binder volume
+# fraction and carries no krho (the pyrolysis law is the binder's); drop-bc.txt holds a 401 with krho/(1 - krho) on
+# [fuel-drop] and 300 on [fuel-gas]: check_pyrolysis.py reads every record. _run-gp: drop-gp (a mass flux) on the
+# fuel, refused; _run-full: krho 1, refused; _run-binder-high, _run-binder-zero: a binder volume fraction outside
+# (0, 1], refused; _run-binder-505: the key on a surface-reactions section, refused. No BC file in the refused runs.
+add_test(
+    NAME    DP-gsi-pyrolysis
+    COMMAND bash run.sh ${CMAKE_SOURCE_DIR}
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/BCB/DP-gsi-pyrolysis"
+)
+set_tests_properties(DP-gsi-pyrolysis PROPERTIES
+    LABELS      "BCB;regression"
+    TIMEOUT     300
+    ENVIRONMENT "${_TEST_ENV}"
+)
+
 # ---- BCB : manifold-groups (two manifolds, five faces: the 501 group records) ----------
 # The three-block mesh of MDB/manifold-split. [turn] joins face 2 of block 1 (outlet) to face 1 of block 3 (inlet)
 # with K, rf, mdot-ratio, p0-ratio and dh0 given; [merge] joins two outlets (face 2 of blocks 2 and 3) to one inlet

@@ -61,7 +61,7 @@ The other models from the same section type:
 | Keys of the `gsi` section | Model | Record |
 |---|---|---|
 | `cp`, `dh`, `T` (melting temperature) and `qrad`; `Ti`, `y<species>` | melting | `503` |
-| `pyrolysis-model` and `qrad`; `y<species>` | pyrolysis (`HTPB`, `HDPB`, `PP`) | `504` |
+| `pyrolysis-model` and `qrad`; `y<species>`, `binder-volume-fraction` | pyrolysis (`HTPB`, `HDPB`, `PP`) | `504` |
 | `surface-reactions` and `qrad` | surface reactions | `505` |
 | `surface-reactions`, `pyrolysis-gas`, `phi`, `hv0` and `qrad` | pyrolysing ablator: surface reactions of the char and the pyrolysis gas of a [GPB table](../../user-guide/gpb/pyrolysis.md) | `506` |
 | none of the sets above: `eq-CEA-file`, `a`, `n`, `pRef`, `rhoGrain`, `SF` | solid propellant, burning at r = a (p/pRef)ⁿ, its flame temperature and products from CEA | `502` |

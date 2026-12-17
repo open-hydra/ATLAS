@@ -107,6 +107,10 @@ module bcb_config_mod
     logical  :: has_pyrolysis_gas = .false.
     logical  :: has_phi = .false.
     logical  :: has_hv0 = .false.
+    ! BC 504, the pyrolysing fuel: the binder volume fraction of a fuel loaded with a condensed phase, in (0, 1]; 1,
+    ! the default, an unloaded fuel. The solver takes the pyrolysis law times it (the last field of the record)
+    real(R8) :: binder_vf = 1.0_R8
+    logical  :: has_binder_vf = .false.
     ! solid rocket propellant properties (APN law)
     real(R8) :: a = 0.0_R8
     real(R8) :: n = 0.0_R8
@@ -795,6 +799,10 @@ contains
     cfg%has_hv0 = error == 0
     if (.not. cfg%has_hv0) cfg%hv0 = 0.0_R8
 
+    call sourceini%get(section_name=section, option_name='binder-volume-fraction', val=cfg%binder_vf, error=error)
+    cfg%has_binder_vf = error == 0
+    if (.not. cfg%has_binder_vf) cfg%binder_vf = 1.0_R8
+
     call sourceini%get(section_name=section, option_name='cp', val=cfg%cp, error=error)
     cfg%has_cp = error == 0
     if (.not. cfg%has_cp) cfg%cp = 0.0_R8
@@ -842,12 +850,33 @@ contains
     implicit none
     type(bcb_gsi_fluid_config_t), intent(in) :: cfg
     character(*), intent(in)                 :: name
+    character(len=12) :: id_txt
+    character(len=24) :: txt
+    integer :: id
 
     if (cfg%pyrolysis_model /= 'none' .and. cfg%surface_reactions_model /= 'none') then
       write(*,'(A)') '[ERROR] section ['//trim(name)//'] (gsi): pyrolysis-model and surface-reactions together are '// &
         'no longer a variant: BC 506 is the pyrolysing ablator (surface-reactions, pyrolysis-gas, phi, hv0, qrad); '// &
         'pyrolysis-model alone gives 504'
       stop 1
+    endif
+
+    ! binder-volume-fraction: the pyrolysing fuel's (504) only, and in (0, 1]
+    if (cfg%has_binder_vf) then
+      id = gsi_variant(cfg)
+      if (id /= 504) then
+        write(id_txt,'(I0)') id
+        write(*,'(A)') '[ERROR] key binder-volume-fraction of section ['//trim(name)//']: not honoured by BC '// &
+          trim(id_txt)//' (gsi): the binder volume fraction is that of a pyrolysing fuel (504: pyrolysis-model and '// &
+          'qrad, no surface-reactions)'
+        stop 1
+      endif
+      if (.not. (cfg%binder_vf > 0.0_R8 .and. cfg%binder_vf <= 1.0_R8)) then
+        write(txt,'(ES12.5)') cfg%binder_vf
+        write(*,'(A)') '[ERROR] key binder-volume-fraction of section ['//trim(name)//'] (gsi, BC 504): '// &
+          trim(adjustl(txt))//' is not in (0, 1]: the share of the fuel volume that pyrolyses (1 an unloaded fuel)'
+        stop 1
+      endif
     endif
   end subroutine check_gsi_keys
 
@@ -1389,6 +1418,10 @@ contains
       call bcb_registry%add('bc-section', 'hv0', gsi_cfg%hv0, '0.0', 'Pyrolysing ablator (BC 506): enthalpy of the virgin '// &
         'material at the undisturbed temperature [J/kg], on the datum of the gas tables (elements 0 at 298.15 K); '// &
         'required (or hv0-file).', '', .false.)
+      call bcb_registry%add('bc-section', 'binder-volume-fraction', gsi_cfg%binder_vf, '1.0', 'Pyrolysing fuel (BC 504): '// &
+        'binder volume fraction of a fuel loaded with a condensed phase, in (0, 1]; the solver takes the pyrolysis '// &
+        'law times it (last field of the record). 1, the default: an unloaded fuel. The condensed phase is injected '// &
+        'with <phase>-krho.', '', .false.)
       call bcb_registry%add('bc-section', 'cp', gsi_cfg%cp, '0.0', 'GSI boundary specific heat.', '', .false.)
       call bcb_registry%add('bc-section', 'Ti', gsi_cfg%Ti, '0.0', 'GSI boundary ignition temperature.', '', .false.)
       call bcb_registry%add('bc-section', 'dh', gsi_cfg%dh, '0.0', 'GSI boundary heat of reaction.', '', .false.)

@@ -56,7 +56,7 @@ _GAS = {
     501: ("manifold", ["gid", "role", "K", "rf", "mdot-ratio", "p0-ratio", "dh0"]),
     502: ("solid propellant", ["Taf", "a", "n", "pRef", "rhoGrain", "SF", "massf"]),
     503: ("melting surface", ["cp", "Tm", "Ti", "dh", "qrad", "eps", "massf"]),
-    504: ("pyrolysis", ["pyro", "qrad", "eps", "massf"]),
+    504: ("pyrolysis", ["pyro", "qrad", "eps", "massf", "binder-vf"]),
     505: ("surface reactions", ["surf", "qrad", "eps"]),
     506: ("pyrolysing ablator", ["pyro-table", "surf", "phi", "hv0", "qrad", "eps"]),
 }

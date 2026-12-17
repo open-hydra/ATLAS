@@ -831,7 +831,8 @@ stops at set-up on a `bc.txt` with a record of this type.
 #### Dispersed phase on a gsi face
 
 A dispersed phase sees a gsi face as a symmetry: its `<phase>-bc.txt` carries `300` (no payload) there, whatever
-the variant. The exception is the solid-propellant grain (`502`) of a section that also gives inlet keys of that
+the variant. The exceptions are the solid-propellant grain (`502`) and the pyrolysing fuel (`504`,
+[below](#dispersed-phase-on-a-pyrolysing-fuel)) of a section that also gives inlet keys of that
 phase (`<phase>-krho`, `<phase>-gp`, `<phase>-Vp`, `<phase>-Tp`, `<phase>-dp`, ..., the keys of
 [the dispersed-phase inlet](#dispersed-phase), or `<phase>-krho-file`): that face injects the phase as an `inlet`
 face would, with the same keys and defaults, as a `401` record (the inlet payload). A grain applied as an inlet
@@ -863,10 +864,40 @@ alumina-kT    = 1.0
 alumina-dp    = 2.0e-5
 ```
 
-An inlet key of a dispersed phase on any other gsi variant (`503`–`506`), or on a [manifold](#manifold), stops BCB:
+##### Dispersed phase on a pyrolysing fuel
+
+A pyrolysing fuel (`504`) loaded with a condensed phase (a metal powder in the binder) injects it in the same way:
+the section gives `<phase>-krho`, the mass fraction of the phase in the fuel, and the other inlet keys of the phase,
+and `<phase>-bc.txt` carries a `401` record on the face. Unlike the grain's, the gas record is **not** multiplied by
+`1 − krho_tot`: the pyrolysis law of the solver is the binder's and gives the gas flow alone. The `401` record holds
+`krho/(1 − krho_tot)`, the rule of every inlet, so the solvers inject `krho/(1 − krho_tot)` times the gas flow the
+wall blows: the phase takes `krho` of the fuel's flow, gas and phases. A mass flux (`<phase>-gp`) is refused, as on
+a grain, and so is a `krho_tot` of 1 or more.
+
+`binder-volume-fraction` gives the share of the fuel's volume that is binder, in (0, 1] (default 1, an unloaded
+fuel): the solver takes the pyrolysis law times it, since the binder alone pyrolyses. It is
+`(1 − krho_tot) ρ_fuel / ρ_binder`, with `ρ_fuel` the density of the loaded fuel; BCB does not derive it from `krho`.
+
+```ini
+[fuel]
+type            = gsi
+pyrolysis-model = HTPB
+qrad            = 0.0
+yC4H6           = 1.0
+binder-volume-fraction = 0.94   ; gas-bc.txt: last field of the 504 record
+aluminium-krho  = 0.15          ; aluminium-bc.txt: 401 on this face, 0.15/(1 - 0.15)
+aluminium-kV    = 1.0
+aluminium-kT    = 1.0
+aluminium-dp    = 8.0e-6
+```
+
+The coupled solver must hand the gas flow of the wall to the dispersed-phase solver: hydra-MI2 does it for a `504`
+wall from the MOSE and hydra releases that carry the binder volume fraction on.
+
+An inlet key of a dispersed phase on any other gsi variant (`503`, `505`, `506`), or on a [manifold](#manifold), stops BCB:
 
 ```
-[ERROR] key alumina-krho of section [throat]: not honoured by BC 505 (gsi): only the solid-propellant grain (gsi, BC 502) injects the dispersed phase alumina, this face is a symmetry (300) for it
+[ERROR] key alumina-krho of section [throat]: not honoured by BC 505 (gsi): only the solid-propellant grain (gsi, BC 502) and the pyrolysing fuel (gsi, BC 504) inject the dispersed phase alumina, this face is a symmetry (300) for it
 ```
 
 With `strict-keys = false` in `[ATLAS-Parameters]` the same line is a `[WARNING]`, once per section and key, and
@@ -882,6 +913,7 @@ the face stays a symmetry for that phase.
 | Key | Meaning |
 |---|---|
 | `pyrolysis-model` | Pyrolysis model name — selects the pyrolysis variant (`504`) |
+| `binder-volume-fraction` | Pyrolysis (`504`): binder volume fraction of a fuel loaded with a condensed phase, in (0, 1]; default 1, an unloaded fuel. Refused on the other variants |
 | `surface-reactions` | Surface-reaction model name — selects the ablation variants (`505`, `506`) |
 | `pyrolysis-gas` | Pyrolysing ablator (`506`): name of a pyrolysis-gas table, the `name` of a `[GPB-Pyrolysis<n>]` |
 | `phi` | Pyrolysing ablator: `mdot_pg/mdot_ch = rho_v/rho_ch − 1`, at least 0; or `phi-file` |
@@ -1010,6 +1042,9 @@ qrad            = 10000.0
 yH2             = 0.3
 yO2             = 0.7
 ```
+
+`binder-volume-fraction` (default 1) is for a fuel loaded with a condensed phase, which the section injects with
+`<phase>-krho`: see [Dispersed phase on a pyrolysing fuel](#dispersed-phase-on-a-pyrolysing-fuel).
 
 #### `gsi` — Surface reactions
 

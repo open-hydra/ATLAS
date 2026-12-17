@@ -326,11 +326,11 @@ A grain applied as an inlet (`grain-wall = F`, the default) is also a `401` reco
 |----|---------|---------------------------|----------------|
 | `502` | Solid propellant | `a·rhoGrain·SF, n, pRef, Taf, mode, massf(1:ns) [, turb…]` | `5 + ns [+ nrans]` |
 | `503` | Melting | `cp, Tm, Ti, dh, qrad, eps, massf(1:ns)` | `6 + ns` |
-| `504` | Pyrolysis | `pyro, qrad, eps, massf(1:ns)` | `3 + ns` |
+| `504` | Pyrolysis | `pyro, qrad, eps, massf(1:ns), binder_vf` | `4 + ns` |
 | `505` | Surface reactions | `surf, qrad, eps` | `3` |
 | `506` | Pyrolysing ablator | `pyro_id, surf, phi, hv0, qrad, eps` | `6` |
 
-Field key: `a·rhoGrain·SF` = the propellant mass flux at `pRef` [kg m⁻² s⁻¹], `a` the linear burn rate coefficient [m s⁻¹], `rhoGrain` the propellant grain density [kg m⁻³], `SF` the geometric scale factor (default 1) (times `1 − krho_tot` with dispersed phases); `n` = burn-rate pressure exponent; `pRef` = reference pressure [Pa]; `Taf` = adiabatic flame temperature [K], of the `eq-CEA-file` (0 without it, which MOSE refuses), the total temperature of the products for the solver; `mode` = `1` (`grain-wall = T`), a wall that blows the products in, or `2` (`grain-wall = F`, the default), an inlet; `cp` = surface specific heat [J kg⁻¹ K⁻¹]; `Tm` = melting temperature [K]; `Ti` = ignition (initial) temperature [K]; `dh` = heat of reaction [J kg⁻¹], negative when exothermic; `qrad` = radiative heat flux [W m⁻²]; `eps` = surface emissivity; `massf(1:ns)` = injected species mass fractions; `pyro`/`surf` = numeric model codes (see below); `pyro_id` = the table of `<phase>-pyrolysis.dat` (see below); `phi` = `mdot_pg/mdot_ch = rho_v/rho_ch − 1`, at least 0; `hv0` = enthalpy of the virgin material [J kg⁻¹].
+Field key: `a·rhoGrain·SF` = the propellant mass flux at `pRef` [kg m⁻² s⁻¹], `a` the linear burn rate coefficient [m s⁻¹], `rhoGrain` the propellant grain density [kg m⁻³], `SF` the geometric scale factor (default 1) (times `1 − krho_tot` with dispersed phases); `n` = burn-rate pressure exponent; `pRef` = reference pressure [Pa]; `Taf` = adiabatic flame temperature [K], of the `eq-CEA-file` (0 without it, which MOSE refuses), the total temperature of the products for the solver; `mode` = `1` (`grain-wall = T`), a wall that blows the products in, or `2` (`grain-wall = F`, the default), an inlet; `cp` = surface specific heat [J kg⁻¹ K⁻¹]; `Tm` = melting temperature [K]; `Ti` = ignition (initial) temperature [K]; `dh` = heat of reaction [J kg⁻¹], negative when exothermic; `qrad` = radiative heat flux [W m⁻²]; `eps` = surface emissivity; `massf(1:ns)` = injected species mass fractions; `binder_vf` = binder volume fraction of the fuel (`binder-volume-fraction`, 1 an unloaded fuel), always written, last; `pyro`/`surf` = numeric model codes (see below); `pyro_id` = the table of `<phase>-pyrolysis.dat` (see below); `phi` = `mdot_pg/mdot_ch = rho_v/rho_ch − 1`, at least 0; `hv0` = enthalpy of the virgin material [J kg⁻¹].
 
 Only `502` in mode 2 (`grain-wall = F`, the default) carries a turbulence suffix, using the same layout as the inlet IDs
 (depends on `nrans`; 5 bands of a Reynolds-stress model on a 2D mesh, x,y file, as the inlets); in mode 1 the solver
@@ -362,12 +362,14 @@ Example (`id = 503`, melting, 3 species — `cp = 1000`, `Tm = 500`, `Ti = 300`,
   1.0000000000000000E+03,  5.0000000000000000E+02,  3.0000000000000000E+02, -5.0000000000000000E+02,  1.0000000000000000E+04,  0.0000000000000000E+00,  6.9999999999999996E-01,  2.9999999999999999E-01,  9.9999999999999995E-21,
 ```
 
-Example (`id = 504`, pyrolysis, `HTPB` → `1`, 3 species):
+Example (`id = 504`, pyrolysis, `HTPB` → `1`, 3 species, an unloaded fuel):
 
 ```
        1       1      20       1       4     504
-       1,  1.0000000000000000E+04,  0.0000000000000000E+00,  6.9999999999999996E-01,  2.9999999999999999E-01,  9.9999999999999995E-21,
+       1,  1.0000000000000000E+04,  0.0000000000000000E+00,  6.9999999999999996E-01,  2.9999999999999999E-01,  9.9999999999999995E-21,  1.0000000000000000E+00,
 ```
+
+A MOSE from before the binder volume fraction reads the same line and ignores its last field.
 
 Example (`id = 505`, surface reactions, `bradley` → `1`, no mass fractions):
 
