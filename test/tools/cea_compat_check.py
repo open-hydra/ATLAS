@@ -2,6 +2,7 @@ import os
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 import cea
@@ -57,9 +58,14 @@ class CEAInputTests(unittest.TestCase):
         self.assertAlmostEqual(result["temperature"], reference["temperature"])
 
     def test_no_nonzero_reactants(self):
-        spec = _parse_problem(["problem rocket p,bar=1", "reac name=A wt%=0 H 2", "end"])
-        with self.assertRaisesRegex(SystemExit, "no reactants with a nonzero amount"):
-            _solve_problem(spec, gas_only=False)
+        for amount in ("wt%=0", "moles=0"):
+            for only in ([], ["only H2"]):
+                with self.subTest(amount=amount, only=only):
+                    spec = _parse_problem(["problem rocket p,bar=1", f"reac name=A {amount} H 2",
+                                           *only, "end"])
+                    with patch.object(cea, "Mixture", side_effect=AssertionError("zero mixture")), \
+                            self.assertRaisesRegex(SystemExit, "no reactants with a nonzero amount"):
+                        _solve_problem(spec, gas_only=False)
 
     def test_trace_selects_mole_fractions_across_rocket_stations(self):
         names = ["below", "boundary", "chamber", "throat", "solid(L)"]
@@ -109,6 +115,33 @@ class CEAInputTests(unittest.TestCase):
         native = mixture.calc_property(cea.ENTHALPY, np.array([0.0, 75.0]), np.array([298.15, 298.15]))
         expected = (mixture.weights_to_moles(weights)[0] * -100 * 4184 + native * 75) / 100
         self.assertAlmostEqual(_reactant_enthalpy(spec.reactants, mixture, weights), expected, places=7)
+
+    def test_explicit_reactant_enthalpy_units(self):
+        for base, factor in (("j", 1e3), ("kj", 1e6), ("cal", 4184), ("kcal", 4.184e6)):
+            for unit in (base, f"{base}/mol", f"{base}/mole"):
+                with self.subTest(unit=unit):
+                    spec = _parse_problem([
+                        "problem rocket p,bar=10",
+                        f"reac name=H wt%=100 H 1 h,{unit}=-100",
+                        "end",
+                    ])
+                    mixture = cea.Mixture([entry.reactant for entry in spec.reactants])
+                    weights = np.array([100.0])
+                    expected = mixture.weights_to_moles(weights)[0] * -100 * factor / 100
+                    self.assertAlmostEqual(_reactant_enthalpy(spec.reactants, mixture, weights),
+                                           expected, places=7)
+
+    def test_explicit_kj_per_mole_rocket(self):
+        spec = _parse_problem([
+            "problem rocket p,bar=10",
+            "reac",
+            "fuel=H2 wt%=11.19 H 2 h,kj/mole=0",
+            "oxid=O2 wt%=88.81 t,k=298.15",
+            "end",
+        ])
+        result = _solve_problem(spec, gas_only=False)
+        self.assertIn("H2O", result["names"])
+        self.assertTrue(2000 < result["temperature"] < 6000)
 
 
 if __name__ == "__main__":

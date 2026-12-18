@@ -13,7 +13,7 @@ All notable changes to ATLAS are listed here. The format follows
 
 - `ATLAS CEA <file>` passes the input file to CEA and finds the built databases from any directory.
 - GPB reads CEA `reac` datasets and mixed-case element symbols.
-- GPB excludes zero-amount CEA reactants when choosing products automatically.
+- GPB excludes zero-amount CEA reactants when choosing products automatically and rejects empty mixtures.
 - GPB honours reactant enthalpies in CEA equilibrium calculations.
 
 ### Changed

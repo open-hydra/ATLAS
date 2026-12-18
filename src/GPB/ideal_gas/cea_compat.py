@@ -282,6 +282,7 @@ def _reactant_enthalpy(reactants, mixture, weights):
     moles = mixture.weights_to_moles(weights)
     native_weights = weights.copy()
     enthalpy = 0.0
+    # cea.Reactant converts the input's /mol unit aliases to /mole.
     unit_to_j_per_kmol = {
         "j/mole": 1e3, "kj/mole": 1e6, "cal/mole": 4184.0, "kcal/mole": 4.184e6,
     }
@@ -309,7 +310,7 @@ def _solve_problem(spec: _ProblemSpec, gas_only: bool) -> dict[str, object]:
                 f"{', '.join(sorted(zero_elements))}. Remove those reactants and their products from the CEA deck."
             )
     reactants = spec.reactants if spec.only else [entry for entry in spec.reactants if entry.amount != 0]
-    if not reactants:
+    if not any(entry.amount != 0 for entry in reactants):
         raise SystemExit("[ERROR] GPB: CEA input has no reactants with a nonzero amount.")
     reactant_objects = [entry.reactant for entry in reactants]
     reactants_mix = cea.Mixture(reactant_objects)
