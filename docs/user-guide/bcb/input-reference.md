@@ -69,6 +69,7 @@ Units: every value is SI (Pa, K, J/kg, kg m^-2 s^-1 for `g`, m/s, rad), with two
 | pyrolysis-gas |  |  |  no | Pyrolysing ablator (BC 506, with surface-reactions and qrad): name of a [GPB-Pyrolysis<n>] table; the record carries its position in <phase>-pyrolysis.dat (case directory, else fromATLAStoSolver/). |
 | phi | 0.0 | >=0 |  no | Pyrolysing ablator (BC 506): mdot_pg/mdot_ch = rho_v/rho_ch - 1, the pyrolysis-gas mass flux per unit char mass flux; required (or phi-file). |
 | hv0 | 0.0 |  |  no | Pyrolysing ablator (BC 506): enthalpy of the virgin material at the undisturbed temperature [J/kg], on the datum of the gas tables (elements 0 at 298.15 K); required (or hv0-file). |
+| binder-volume-fraction | 1.0 |  |  no | Pyrolysing fuel (BC 504): binder volume fraction of a fuel loaded with a condensed phase, in (0, 1]; the solver takes the pyrolysis law times it (last field of the record). 1, the default: an unloaded fuel. The condensed phase is injected with <phase>-krho. |
 | cp | 0.0 |  |  no | GSI boundary specific heat. |
 | Ti | 0.0 |  |  no | GSI boundary ignition temperature. |
 | dh | 0.0 |  |  no | GSI boundary heat of reaction. |

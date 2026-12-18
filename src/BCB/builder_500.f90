@@ -80,19 +80,22 @@ contains
       self % ig_properties(1:6) = [cfg%cp, cfg%T, cfg%Ti, cfg%dh, cfg%qrad, cfg%eps]
       self % ig_properties(7:self % ig_n) = self % ig_species % massf
 
-    ! GSI - Pyrolysis | pyrolysis model, qrad, ks, epsilon, and species mass fractions
+    ! GSI - Pyrolysis | pyrolysis model, qrad, epsilon, species mass fractions and, last, the binder volume fraction
+    ! (binder-volume-fraction, 1 by default: an unloaded fuel; MOSE takes the pyrolysis law times it, and reads a
+    ! record without it as 1)
     case (504)
       self % ig_id = 504
       self % ig_species = phase % species
       if (.not.allocated(self % ig_species % massf)) allocate(self % ig_species % massf(1:self % ig_species % n))
       self % ig_species % massf = 1d-20
-      self % ig_n = 3 + self % ig_species % n
+      self % ig_n = 4 + self % ig_species % n
       allocate(self % ig_properties(1:self % ig_n))
       CEAT0 = 0.0_R8; CEAp0 = 0.0_R8
       call define_composition(sourceini, self%ig_species, CEAT0, CEAp0)
       call check_composition(sourceini, section, self%ig_species, 'section ['//trim(self%name)//']')   ! composition-sum check on every gsi record
       self % ig_properties(1:3) = [pyrolysis_model_name2value(cfg%pyrolysis_model), cfg%qrad, cfg%eps]
-      self % ig_properties(4:self % ig_n) = self % ig_species % massf
+      self % ig_properties(4:self % ig_n - 1) = self % ig_species % massf
+      self % ig_properties(self % ig_n) = cfg%binder_vf
 
     ! GSI - Surface reactions | reactions name, qrad, epsilon
     case (505)
@@ -268,12 +271,15 @@ contains
 
   !> A face of the 500 family seen by the dispersed phase `phase`, in its slot k: a symmetry (300, no payload),
   !> since the phase neither follows a manifold nor takes part in a gas-surface interaction, except the
-  !> solid-propellant grain (gsi, BC 502) of a section that gives the phase's inlet keys: that face injects the
-  !> phase as an inlet does, from the same keys and defaults (build_inflow_outflow_dp), as a 401 record (411 with delta)
-  !> -- a fraction krho of the grain's flow, the gas keeping the rest (correct_grain_flux); a mass flux (402/403/413) is
-  !> refused. The phase's inlet
-  !> keys on any other face of the family are refused, or reported once with strict-keys = false (the face then
-  !> a symmetry). A manifold keeps its 501 in the fluid's file; write_dp_bc prints the slot's 300 for the phase.
+  !> solid-propellant grain (gsi, BC 502) and the pyrolysing fuel (gsi, BC 504) of a section that gives the phase's
+  !> inlet keys: that face injects the phase as an inlet does, from the same keys and defaults
+  !> (build_inflow_outflow_dp), as a 401 record (411 with delta); a mass flux (402/403/413) is refused. The grain
+  !> gives the phase a fraction krho of its flow, the gas keeping the rest (correct_grain_flux). The fuel's law is
+  !> the binder's, the gas alone: its record is not touched, and the phase takes krho of the fuel's flow, gas and
+  !> phases, the 401 rule of every inlet (mix_dp_inlets: krho/(1 - krho_tot) times the gas flow the solver blows).
+  !> The phase's inlet keys on any other face of the family are refused, or reported once with strict-keys = false
+  !> (the face then a symmetry). A manifold keeps its 501 in the fluid's file; write_dp_bc prints the slot's 300 for
+  !> the phase.
   module procedure build_special_dp
     implicit none
     type(bcb_gsi_fluid_config_t) :: cfg
@@ -305,10 +311,24 @@ contains
         endif
         return
       endif
+      if (id == 504) then
+        call self % build_inflow_outflow_dp(k, sourceini, section, phase)
+        ! The fuel gives the phase a fraction of its flow, krho, as the grain does: a mass flux (gp, BC 402/403)
+        ! would not follow the regression rate, which the solver finds from the energy balance of the wall
+        if (self % dp(k) % id /= 401 .and. self % dp(k) % id /= 411) then
+          write(id_txt,'(I0)') self % dp(k) % id
+          write(*,'(A)') '[ERROR] key '//trim(prefix(phase))//'gp of section ['//trim(self % name)//']: not honoured by '// &
+            'BC 504 (gsi): a pyrolysing fuel injects the dispersed phase '//trim(phase % name)//' with '// &
+            trim(prefix(phase))//'krho, a fraction of its flow (the gas the wall blows is the rest), not with a '// &
+            'mass flux (BC '//trim(id_txt)//')'
+          stop 1
+        endif
+        return
+      endif
       write(id_txt,'(I0)') id
       msg = 'key '//trim(key)//' of section ['//trim(self % name)//']: not honoured by BC '//trim(id_txt)// &
-            ' ('//trim(self % definition)//'): only the solid-propellant grain (gsi, BC 502) injects the dispersed'// &
-            ' phase '//trim(phase % name)//', this face is a symmetry (300) for it'
+            ' ('//trim(self % definition)//'): only the solid-propellant grain (gsi, BC 502) and the pyrolysing fuel '// &
+            '(gsi, BC 504) inject the dispersed phase '//trim(phase % name)//', this face is a symmetry (300) for it'
       if (input_keys_strict()) then
         write(*,'(A)') '[ERROR] '//msg
         stop 1
