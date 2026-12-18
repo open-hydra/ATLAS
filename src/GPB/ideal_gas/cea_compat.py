@@ -42,6 +42,7 @@ class _ProblemSpec:
     tc_est: float | None = None
     n_frz: int | None = None
     temperature: float | None = None
+    trace: float | None = None
 
 
 class CEA:
@@ -100,7 +101,7 @@ def _split_problem_blocks(text: str) -> list[list[str]]:
 
 
 def _parse_problem(lines: list[str]) -> _ProblemSpec:
-    datasets: dict[str, list[str]] = {"problem": [], "react": [], "only": [], "omit": []}
+    datasets: dict[str, list[str]] = {"problem": [], "react": [], "only": [], "omit": [], "output": []}
     current = "problem"
 
     for line in lines:
@@ -108,13 +109,13 @@ def _parse_problem(lines: list[str]) -> _ProblemSpec:
         lowered = stripped.lower()
         if lowered.startswith("problem"):
             current = "problem"
-        elif lowered.startswith("react"):
+        elif re.match(r"reac(?:t(?:ants?)?)?\b", lowered):
             current = "react"
         elif lowered.startswith("only"):
             current = "only"
         elif lowered.startswith("omit"):
             current = "omit"
-        elif lowered.startswith("output"):
+        elif re.match(r"outp(?:ut)?\b", lowered):
             current = "output"
         elif lowered.startswith("end"):
             current = "end"
@@ -139,8 +140,20 @@ def _parse_problem(lines: list[str]) -> _ProblemSpec:
     hc = float(hc_match.group(2)) if hc_match else None
 
     reactants = _parse_reactants(datasets["react"])
+    if not reactants:
+        raise ValueError("CEA input has no reactants in its reac dataset")
     only = _parse_species_dataset(datasets["only"])
     omit = _parse_species_dataset(datasets["omit"])
+    output_text = " ".join(datasets["output"])
+    trace_match = re.search(
+        r"\btrace\s*(?:=\s*)?([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eEdD][+-]?\d+)?)(?=$|[\s,])",
+        output_text, re.IGNORECASE,
+    )
+    trace = float(trace_match.group(1).replace("d", "e").replace("D", "E")) if trace_match else None
+    if re.search(r"\btrace\b", output_text, re.IGNORECASE) and trace is None:
+        raise ValueError("CEA output trace needs a number")
+    if trace is not None and (not np.isfinite(trace) or trace < 0):
+        raise ValueError("CEA output trace must be finite and nonnegative")
 
     return _ProblemSpec(
         kind=kind,
@@ -153,6 +166,7 @@ def _parse_problem(lines: list[str]) -> _ProblemSpec:
         tc_est=tc_est,
         n_frz=n_frz,
         temperature=tc,
+        trace=trace,
     )
 
 
@@ -160,10 +174,12 @@ def _parse_reactants(lines: list[str]) -> list[_ReactantEntry]:
     entries: list[str] = []
     current = ""
 
-    for line in lines[1:]:
+    for index, line in enumerate(lines):
+        if index == 0:
+            line = re.sub(r"^reac(?:t(?:ants?)?)?\b", "", line, flags=re.IGNORECASE)
         stripped = line.strip()
         lower = stripped.lower()
-        if lower.startswith(("fuel=", "oxid=", "name=")):
+        if re.match(r"(?:fuel|oxid|name)\s*=", lower):
             if current:
                 entries.append(current)
             current = stripped
@@ -230,7 +246,7 @@ def _parse_formula(entry: str) -> dict[str, float]:
         element = tokens[i]
         coeff = tokens[i + 1]
         if re.fullmatch(r"[A-Za-z][A-Za-z]?", element) and _is_number(coeff):
-            formula[element] = float(coeff)
+            formula[element.upper()] = float(coeff)
             i += 2
         else:
             i += 1
@@ -239,27 +255,80 @@ def _parse_formula(entry: str) -> dict[str, float]:
 
 def _parse_species_dataset(lines: list[str]) -> list[str]:
     species: list[str] = []
-    for line in lines[1:]:
+    for index, line in enumerate(lines):
+        if index == 0:
+            line = re.sub(r"^(?:only|omit)\b", "", line, flags=re.IGNORECASE)
         species.extend(line.split())
     return species
 
 
+def _trace_species(names, massf, molef_map, trace, gas_only):
+    keep = [np.any(np.asarray(molef_map[name]) > trace) and (not gas_only or "(" not in name)
+            for name in names]
+    return [name for name, include in zip(names, keep) if include], massf[keep]
+
+
+def _reactant_enthalpy(reactants, mixture, weights):
+    temperatures = np.array([
+        entry.reactant.temperature if entry.reactant.temperature is not None else 298.15
+        for entry in reactants
+    ], dtype=np.float64)
+    if not any(entry.reactant.enthalpy is not None for entry in reactants):
+        return mixture.calc_property(cea.ENTHALPY, weights, temperatures)
+
+    total_weight = np.sum(weights)
+    if total_weight <= 0:
+        raise ValueError("CEA reactant weights must have a positive sum")
+    moles = mixture.weights_to_moles(weights)
+    native_weights = weights.copy()
+    enthalpy = 0.0
+    unit_to_j_per_kmol = {
+        "j/mole": 1e3, "kj/mole": 1e6, "cal/mole": 4184.0, "kcal/mole": 4.184e6,
+    }
+    for i, entry in enumerate(reactants):
+        if entry.reactant.enthalpy is not None:
+            enthalpy += moles[i] * entry.reactant.enthalpy * unit_to_j_per_kmol[entry.reactant.enthalpy_units]
+            native_weights[i] = 0
+    if np.any(native_weights):
+        enthalpy += (mixture.calc_property(cea.ENTHALPY, native_weights, temperatures) *
+                     np.sum(native_weights))
+    return enthalpy / total_weight
+
+
 def _solve_problem(spec: _ProblemSpec, gas_only: bool) -> dict[str, object]:
-    reactant_objects = [entry.reactant for entry in spec.reactants]
+    active = [entry for entry in spec.reactants if entry.amount > 0]
+    if spec.only and active and all(entry.reactant.formula for entry in active):
+        active_elements = {element for entry in active for element, coeff in entry.reactant.formula.items() if coeff}
+        zero_elements = {
+            element for entry in spec.reactants if entry.amount == 0 and entry.reactant.formula
+            for element, coeff in entry.reactant.formula.items() if coeff
+        } - active_elements
+        if zero_elements:
+            raise SystemExit(
+                "[ERROR] GPB: zero-amount CEA reactants introduce elements absent from the positive reactants: "
+                f"{', '.join(sorted(zero_elements))}. Remove those reactants and their products from the CEA deck."
+            )
+    reactants = spec.reactants if spec.only else [entry for entry in spec.reactants if entry.amount != 0]
+    if not reactants:
+        raise SystemExit("[ERROR] GPB: CEA input has no reactants with a nonzero amount.")
+    reactant_objects = [entry.reactant for entry in reactants]
     reactants_mix = cea.Mixture(reactant_objects)
     if spec.only:
         products_mix = cea.Mixture(spec.only)
     else:
         products_mix = cea.Mixture(reactant_objects, products_from_reactants=True, omit=spec.omit)
 
-    weights = np.array([entry.amount for entry in spec.reactants], dtype=np.float64)
-    if any(entry.amount_kind == "mole" for entry in spec.reactants):
-        if not all(entry.amount_kind == "mole" for entry in spec.reactants):
+    weights = np.array([entry.amount for entry in reactants], dtype=np.float64)
+    if any(entry.amount_kind == "mole" for entry in reactants):
+        if not all(entry.amount_kind == "mole" for entry in reactants):
             raise ValueError("Mixed weight and mole CEA reactant amounts are not supported")
         weights = reactants_mix.moles_to_weights(weights)
 
     if spec.kind == "rocket":
-        solver = cea.RocketSolver(products_mix, reactants=reactants_mix)
+        solver_options = {"reactants": reactants_mix}
+        if spec.trace is not None:
+            solver_options["trace"] = spec.trace
+        solver = cea.RocketSolver(products_mix, **solver_options)
         solution = cea.RocketSolution(solver)
         solve_kwargs = {"pc": spec.pressure_bar}
         if spec.n_frz is not None:
@@ -269,14 +338,11 @@ def _solve_problem(spec: _ProblemSpec, gas_only: bool) -> dict[str, object]:
         if spec.tc is not None:
             solve_kwargs["tc"] = spec.tc
         else:
-            reactant_temps = np.array([
-                entry.reactant.temperature if entry.reactant.temperature is not None else 298.15
-                for entry in spec.reactants
-            ], dtype=np.float64)
-            solve_kwargs["hc"] = reactants_mix.calc_property(cea.ENTHALPY, weights, reactant_temps) / cea.R
+            solve_kwargs["hc"] = _reactant_enthalpy(reactants, reactants_mix, weights) / cea.R
         solver.solve(solution, weights, **solve_kwargs)
         names = list(products_mix.species_names)
         massf_map = solution.mass_fractions
+        molef_map = solution.mole_fractions
         massf = np.array([float(massf_map[name][0]) for name in names], dtype=np.float64)
         temperature = float(solution.T[0])
         pressure = float(solution.P[0])
@@ -288,18 +354,22 @@ def _solve_problem(spec: _ProblemSpec, gas_only: bool) -> dict[str, object]:
             solve_kwargs["T"] = spec.temperature
         elif spec.kind == "hp":
             solve_kwargs["H"] = spec.hc
+        if spec.trace is not None:
+            solve_kwargs["trace"] = spec.trace
         solution = cea.eq_solve(eq_map[spec.kind], only=spec.only or None, omit=spec.omit or None, **solve_kwargs)
         names = list(products_mix.species_names)
         massf_map = solution.mass_fractions
+        molef_map = solution.mole_fractions
         massf = np.array([float(massf_map[name]) for name in names], dtype=np.float64)
         temperature = float(solution.T)
         pressure = float(solution.P)
         h0 = float(solution.enthalpy) * 1.0e3
 
+    trace = spec.trace if spec.trace is not None else 5e-6
+    names, massf = _trace_species(names, massf, molef_map, trace, gas_only)
+    if not names:
+        raise SystemExit(f"[ERROR] GPB: no CEA products exceed trace = {trace:g}.")
     if gas_only:
-        keep = ["(" not in name for name in names]
-        names = [name for name, include in zip(names, keep) if include]
-        massf = massf[keep]
         total = float(np.sum(massf))
         if total > 0.0:
             massf = massf / total

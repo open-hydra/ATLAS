@@ -223,11 +223,37 @@ function write_filelist {
   FILELIST_CREATED=1
 }
 
-for program in "${TOOLS[@]}"; do
+for ((tool_idx=0; tool_idx<${#TOOLS[@]}; tool_idx++)); do
+  program="${TOOLS[tool_idx]}"
   case $program in
 
     CEA )
-      "$ATLASDIR/build/lib/cea/source/cea" ${INPUT:+"$INPUT"} "${EXTRA[@]}"
+      cea_input="$INPUT"
+      if (( tool_idx + 1 < ${#TOOLS[@]} )); then
+        case "${TOOLS[tool_idx+1]}" in
+          CEA | DOCS | GUI | GPB | KAnT | BCB | ICB | MDB | STB ) ;;
+          * )
+            if [ -n "$cea_input" ]; then
+              echo "[ERROR] CEA input given both positionally and with --input." >&2
+              status=1
+              break
+            fi
+            ((tool_idx+=1))
+            cea_input="${TOOLS[tool_idx]}"
+            ;;
+        esac
+      fi
+      if [ ! -x "$ATLASDIR/build/lib/cea/source/cea" ]; then
+        echo "[ERROR] CEA is not built: $ATLASDIR/build/lib/cea/source/cea not found." >&2
+        status=1
+        break
+      fi
+      (
+        if [ -z "${CEA_DATA_DIR:-}" ] && [ -f "$ATLASDIR/build/thermo.lib" ]; then
+          export CEA_DATA_DIR="$ATLASDIR/build"
+        fi
+        "$ATLASDIR/build/lib/cea/source/cea" ${cea_input:+"$cea_input"} "${EXTRA[@]}"
+      )
       status=$?
       ;;
 

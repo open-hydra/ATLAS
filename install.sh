@@ -62,10 +62,10 @@ function define_path () {
   echo 'export ATLASDIR='$DIR >> $SVFILE
   echo 'if [[ -f "$ATLASDIR/build/thermo.lib" ]]; then export CEA_DATA_DIR="$ATLASDIR/build"; fi' >> $SVFILE
   if [[ $SHELL == *"zsh"* ]]; then
-    echo 'ATLAS () { '$DIR'/ATLAS.sh $@; }' >> $SVFILE
+    echo 'ATLAS () { "$ATLASDIR/ATLAS.sh" "$@"; }' >> $SVFILE
     RCFILE=$HOME/.zshrc
   elif [[ $SHELL == *"bash"* ]]; then
-    echo 'function ATLAS () { '$DIR'/ATLAS.sh $@; }' >> $SVFILE
+    echo 'function ATLAS () { "$ATLASDIR/ATLAS.sh" "$@"; }' >> $SVFILE
     RCFILE=$HOME/.bashrc
   fi
   log "RC file: $RCFILE"
