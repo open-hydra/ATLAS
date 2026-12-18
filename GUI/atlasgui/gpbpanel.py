@@ -248,7 +248,7 @@ class GPBPanel(QWidget):
         kit.sized(card.setMinimumWidth, 300)
         card.body.addLayout(kit.panel_header("chart", "TABLES GPB WROTE"))
         self.tables_view = TablesView(kit)
-        self.tables_view.run_requested.connect(lambda: self.shell.set_stage("run"))
+        self.tables_view.run_requested.connect(lambda: self.shell.run_tool("GPB"))
         # a short window scrolls the card instead of squeezing one part over another
         card.body.addWidget(kit.scrollable(self.tables_view), 1)
         return card

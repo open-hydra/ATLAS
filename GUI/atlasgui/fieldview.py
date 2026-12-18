@@ -163,7 +163,7 @@ class FieldControls(QWidget):
         self.empty_text = kit.hint("")
         empty.addWidget(self.empty_text, 1)
         self.run_button = kit.button("Run ICB…", None, "play", "ghost",
-                                     tip="The Run stage: run ICB to write the field")
+                                     tip="Run only ICB to write the field")
         empty.addWidget(self.run_button)
         lay.addWidget(self.empty)
 

@@ -205,7 +205,7 @@ class BCBPanel(QWidget):
         card.body.addWidget(frame, 1)
         self.written_view = WrittenView(kit)
         self.written_view.changed.connect(self._refresh_written)
-        self.written_view.run_requested.connect(lambda: self.shell.set_stage("run"))
+        self.written_view.run_requested.connect(lambda: self.shell.run_tool("BCB"))
         self.written_view.setVisible(False)
         card.body.addWidget(self.written_view)
         self.pick_label = kit.hint("Click a boundary cell for the record BCB wrote for it.")

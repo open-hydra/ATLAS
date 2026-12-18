@@ -831,6 +831,12 @@ class AtlasMainWindow(QWidget):
         self.set_stage("run")
         self.run_panel.run()
 
+    def run_tool(self, name):
+        if self.run_panel.running():
+            return
+        self.set_stage("run")
+        self.run_panel.run_tool(name)
+
     def stop_tools(self):
         self.run_panel.stop()
 

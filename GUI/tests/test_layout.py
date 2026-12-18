@@ -26,6 +26,7 @@ import sys
 import tempfile
 import textwrap
 import unittest
+from unittest.mock import patch
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(_HERE))
@@ -277,6 +278,64 @@ class Layout(unittest.TestCase):
         try:
             self.assertEqual(win.initial_label.text(), "0 / 0 blocks")
             self.assertEqual(win._initial_coverage(win._issues()), (0, 0))
+        finally:
+            win._dirty = False
+            win.close()
+
+    def test_individual_runs_keep_selection_and_check_only_that_tool(self):
+        self.screen_of(1440, 900)
+        win = self.window(1.0)
+        panel = win.run_panel
+        try:
+            win.set_stage("run")
+            panel.select_tool("GPB", False)
+            selection = dict(panel.selected)
+            with patch.object(runner, "preflight", return_value=[]) as checks, \
+                    patch.object(runner.RunSession, "start"):
+                for name, row in panel.rows.items():
+                    with self.subTest(tool=name):
+                        checks.reset_mock()
+                        self.assertTrue(row.run_button.isEnabled())
+                        row.run_button.click()
+                        self.assertEqual(panel.session.names, [name])
+                        self.assertIn([name], [call.args[2] for call in checks.call_args_list])
+                        self.assertEqual(panel.selected, selection)
+                panel.run()
+                self.assertEqual(panel.session.names, ["BCB", "ICB"])
+
+            previous = panel.session
+            with patch.object(runner, "preflight",
+                              return_value=[runner.Check("error", "ICB", "not built")]), \
+                    patch.object(QMessageBox, "warning") as warning, \
+                    patch.object(runner.RunSession, "start") as start:
+                self.assertFalse(panel.run_tool("ICB"))
+                warning.assert_called_once()
+                start.assert_not_called()
+                self.assertIs(panel.session, previous)
+
+            with patch.object(panel, "running", return_value=True):
+                for name, row in panel.rows.items():
+                    enabled, note = panel.readiness()[name]
+                    row.update_state(enabled, note, panel.selected[name], None)
+                    self.assertFalse(row.run_button.isEnabled())
+        finally:
+            panel._clock.stop()
+            win._dirty = False
+            win.close()
+
+    def test_output_view_run_buttons_target_their_tool(self):
+        self.screen_of(1440, 900)
+        win = self.window(1.0)
+        try:
+            controls = ((win.gpb_panel.tables_view.run_button, "GPB"),
+                        (win.bcb_panel.written_view.run_button, "BCB"),
+                        (win.icb_panel.field_controls.run_button, "ICB"))
+            with patch.object(win.run_panel, "run_tool") as run_tool:
+                for button, name in controls:
+                    with self.subTest(tool=name):
+                        button.click()
+                        run_tool.assert_called_with(name)
+                        self.assertEqual(win.current_stage, "run")
         finally:
             win._dirty = False
             win.close()
