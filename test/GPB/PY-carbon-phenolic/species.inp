@@ -7,5 +7,5 @@ react
    oxid=N2 wt=10.0 t,k=298.15
 only
  H C2H4 OH CO CO2 H2 H2O O2 O C2H2,acetylene N2
-output massf siunits
+output massf siunits trace=0
 end

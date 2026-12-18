@@ -120,6 +120,10 @@ class ToolRow(QFrame):
         self.result = kit.hint("")
         foot.addWidget(self.result)
         foot.addStretch(1)
+        self.run_button = kit.button(f"Run {tool.name}", lambda: panel.run_tool(tool.name),
+                                     "play", "ghost",
+                                     tip=f"Run only {tool.name}, without changing the selection")
+        foot.addWidget(self.run_button)
         self.log_button = kit.button("Log", lambda: panel.show_tool_log(tool.name),
                                      "terminal", "ghost",
                                      tip=f"Show where {tool.name} starts in the log")
@@ -153,6 +157,7 @@ class ToolRow(QFrame):
         self.check.setEnabled(enabled)
         self.check.setChecked(enabled and selected)
         self.check.blockSignals(False)
+        self.run_button.setEnabled(enabled and not self.panel.running())
         self.note.setText(note)
         if result is not None and (result.status != "waiting" or self.panel.running()):
             key = result.status
@@ -350,13 +355,14 @@ class RunPanel(QWidget):
         ready = self.readiness()
         return [n for n in runner.TOOL_NAMES if ready[n][0] and self.selected[n]]
 
-    def preflight(self):
+    def preflight(self, names=None):
         shell = self.shell
         values = self.tool_settings()
         root = runner.atlas_root(values["atlas-dir"])
         python, how = runner.gpb_python(values["python"])
         return runner.preflight(
-            shell.doc, shell.case_dir, self.chosen(), ini_path=shell.ini_path,
+            shell.doc, shell.case_dir, self.chosen() if names is None else names,
+            ini_path=shell.ini_path,
             dirty=shell._dirty, mesh_path=shell.bcb_panel.mesh_path, root=root,
             python=python, python_how=how, issues=shell._issues())
 
@@ -381,9 +387,9 @@ class RunPanel(QWidget):
         self.refresh_outputs()
         self._refresh_summary()
 
-    def _refresh_checks(self):
+    def _refresh_checks(self, names=None):
         clear_layout(self.check_rows)
-        checks = self.preflight()
+        checks = self.preflight(names)
         for check in checks:
             prefix = f"{check.tool}: " if check.tool else ""
             row = QHBoxLayout()
@@ -465,10 +471,19 @@ class RunPanel(QWidget):
     # ---------------------------------------------------------------- run
     def run(self):
         """Save the case, check it, and run the selected tools."""
+        return self._run(self.chosen())
+
+    def run_tool(self, name):
+        """Run one tool without changing the selection for the next combined run."""
+        if not self.readiness()[name][0]:
+            self.shell.warn("Run", f"{name} has nothing to build.")
+            return False
+        return self._run([name])
+
+    def _run(self, names):
         if self.running():
             return False
         shell = self.shell
-        names = self.chosen()
         if not names:
             shell.warn("Run", "No tool to run: select one that has something to build.")
             return False
@@ -476,12 +491,12 @@ class RunPanel(QWidget):
             shell.save_ini()                    # where the INI goes is the case directory
             if not shell.ini_path:
                 return False
-        checks = self.preflight()
+        checks = self.preflight(names)
         errors = [c for c in checks if c.level == "error"]
         if errors:
             QMessageBox.warning(self, "Run", "The run cannot start:\n\n" + "\n".join(
                 f"• {(c.tool + ': ') if c.tool else ''}{c.text}" for c in errors))
-            self._refresh_checks()
+            self._refresh_checks(names)
             return False
         warnings = [c for c in checks if c.level == "warning"]
         if warnings:

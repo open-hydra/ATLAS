@@ -59,8 +59,7 @@ class RowList(QListWidget):
 
 
 class TablesView(QWidget):
-    """The tables of one phase, drawn.  ``run_requested`` asks for the Run
-    stage."""
+    """The tables of one phase, drawn. ``run_requested`` asks to run GPB."""
 
     run_requested = pyqtSignal()
 
@@ -157,7 +156,7 @@ class TablesView(QWidget):
         self.empty_text = kit.hint("")
         empty.addWidget(self.empty_text, 1)
         self.run_button = kit.button("Run GPB…", self.run_requested.emit, "play", "ghost",
-                                     tip="The Run stage: run GPB to write the tables")
+                                     tip="Run only GPB to write the tables")
         empty.addWidget(self.run_button)
         lay.addWidget(self.empty)
         kit.register_repaint(self.redraw)

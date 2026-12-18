@@ -7,13 +7,22 @@ All notable changes to ATLAS are listed here. The format follows
 
 ### Added
 
+- GUI: run GPB, BCB or ICB individually without changing the combined-run selection.
+
+### Fixed
+
+- `ATLAS CEA <file>` passes the input file to CEA and finds the built databases from any directory.
+- GPB reads CEA `reac` datasets and mixed-case element symbols.
+- GPB excludes zero-amount CEA reactants when choosing products automatically and rejects empty mixtures.
+- GPB honours reactant enthalpies in CEA equilibrium calculations.
+
+### Changed
+
+- GPB keeps CEA products above `output trace`; set `trace=0` to keep nonzero products.
 - BCB, pyrolysing fuel (`gsi`, BC 504): a fuel loaded with a condensed phase. `<phase>-krho` in its section injects
   the dispersed phase (a `401` record in `<phase>-bc.txt`, as on a solid-propellant grain), and
   `binder-volume-fraction` gives the binder's share of the fuel volume, which the solver applies to the pyrolysis
   law. See [Dispersed phase on a pyrolysing fuel](docs/user-guide/bcb/bc-types.md#dispersed-phase-on-a-pyrolysing-fuel).
-
-### Changed
-
 - BCB: the `504` record ends with the binder volume fraction (1 for an unloaded fuel), after the mass fractions.
   A solver that does not know the field ignores it.
 

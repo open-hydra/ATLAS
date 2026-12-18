@@ -1,0 +1,6 @@
+problem case=launcher tp p,bar=1 t,k=2000
+reac
+  fuel=H2 moles=1
+  oxid=O2 moles=1
+output si
+end

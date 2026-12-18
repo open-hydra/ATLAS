@@ -517,7 +517,7 @@ class ICBPanel(QWidget):
         self.view_info.addWidget(states)
         self.field_controls = FieldControls(kit)
         self.field_controls.changed.connect(self._field_choice_changed)
-        self.field_controls.run_button.clicked.connect(lambda: self.shell.set_stage("run"))
+        self.field_controls.run_button.clicked.connect(lambda: self.shell.run_tool("ICB"))
         self.view_info.addWidget(self.field_controls)
         # as tall as the page shown: the view keeps the rest
         self.view_info.currentChanged.connect(self._fit_view_info)

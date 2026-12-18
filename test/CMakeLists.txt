@@ -12,6 +12,19 @@ set(_TEST_ENV
     "LC_ALL=C"
 )
 
+add_test(
+    NAME CEA-launcher
+    COMMAND bash "${CMAKE_SOURCE_DIR}/test/tools/cea_launcher.sh"
+            "${CMAKE_SOURCE_DIR}/ATLAS.sh" "${CMAKE_SOURCE_DIR}/test/tools/cea_launcher.inp"
+)
+set_tests_properties(CEA-launcher PROPERTIES LABELS "CEA" TIMEOUT 60 ENVIRONMENT "${_TEST_ENV}")
+
+add_test(
+    NAME GPB-cea-input
+    COMMAND bash -c "if [ -z \"\${ATLAS_PYTHON:-}\" ] && command -v conda >/dev/null 2>&1; then eval \"\$(conda shell.bash hook)\" && conda activate \"\${ATLAS_CONDA_ENV:-ct-env}\" || exit 1; fi; \"\${ATLAS_PYTHON:-python3}\" -B \"${CMAKE_SOURCE_DIR}/test/tools/cea_compat_check.py\""
+)
+set_tests_properties(GPB-cea-input PROPERTIES LABELS "GPB;CEA" TIMEOUT 60 ENVIRONMENT "${_TEST_ENV}")
+
 # ---- GPB : ceafile-reactive-OG -------------
 add_test(
     NAME    ceafile-reactive-OG

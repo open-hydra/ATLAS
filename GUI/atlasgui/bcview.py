@@ -83,7 +83,7 @@ class WrittenView(QWidget):
         self.empty_text = kit.hint("")
         empty.addWidget(self.empty_text, 1)
         self.run_button = kit.button("Run BCB…", self.run_requested.emit, "play", "ghost",
-                                     tip="The Run stage: run BCB to write the boundary files")
+                                     tip="Run only BCB to write the boundary files")
         empty.addWidget(self.run_button)
         lay.addWidget(self.empty)
 
