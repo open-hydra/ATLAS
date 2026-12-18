@@ -133,6 +133,13 @@ eq-oxidizer  = O2(L)
 Use a CEA input file to define an equilibrium composition.
 
 The thermodynamic database is the NASA9. The transport database may be selected.
+GPB accepts both `reac` and `react` for the reactant dataset. With no `only` list,
+zero-amount reactants are excluded before CEA selects products. With `only`, when
+all positive reactants give explicit formulas, GPB refuses zero-amount reactants
+introducing other elements: remove those reactants and their products.
+GPB keeps only products whose mole fraction exceeds CEA's `output trace` at
+any computed station (default `5e-6`); the retained chamber mass fractions are
+normalised when building the mixture.
 
 ```ini
 [GPB-Phase1]

@@ -561,6 +561,12 @@ skipped, as in `ATLAS GPB BCB ICB`. **Stop** ends the tool that runs (the tool
 itself, not only `ATLAS.sh`) and skips the others; the `filelist.txt` and the
 GPB staging directory a stopped tool leaves are removed.
 
+To rerun one tool, use **Run GPB**, **Run BCB** or **Run ICB** in its row.
+It runs only that tool and leaves the boxes for the combined run unchanged.
+The **Run GPB…**, **Run BCB…** and **Run ICB…** buttons in the output views
+also run only their respective tool. The checks and save prompt apply to each
+individual run; BCB and ICB use the existing phase files.
+
 | Card | What it shows |
 |------|---------------|
 | **Tools** | GPB, BCB and ICB, each with what it builds from the deck (*2 phases: gas, drop*, *3 blocks, 5 boundary conditions*, *All blocks, Block 2*) or why it has nothing to build, a box to leave it out of the run, its state, and once it has run its time, the files it wrote and the errors and warnings it printed; **Log** and **First error** jump to them, **… messages in Review** lists them on the sections they name ([Review](#review)) |

@@ -15,6 +15,10 @@ The [ATLAS GUI](../user-guide/gui.md) builds and runs the same case in a window 
 - the `ATLAS` command in the shell: open a new terminal after the build, or run
   `source <ATLAS>/scripts/setvars.sh`, `<ATLAS>` being the directory of the clone (it also sets `ATLASDIR`).
 
+  For a standalone NASA CEA calculation, run `ATLAS CEA propellant.inp`. CEA writes
+  `propellant.out` next to the input file, replacing any existing output. The `.inp`
+  extension is optional. Set `CEA_DATA_DIR` to use other compiled CEA databases.
+
 ## Case Directory
 
 Create a case directory and copy into it the mesh and the wall-temperature table of two test cases:
