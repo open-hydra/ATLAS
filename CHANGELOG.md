@@ -5,6 +5,21 @@ All notable changes to ATLAS are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- GUI: run GPB, BCB or ICB individually without changing the combined-run selection.
+
+### Fixed
+
+- `ATLAS CEA <file>` passes the input file to CEA and finds the built databases from any directory.
+- GPB reads CEA `reac` datasets and mixed-case element symbols.
+- GPB excludes zero-amount CEA reactants when choosing products automatically.
+- GPB honours reactant enthalpies in CEA equilibrium calculations.
+
+### Changed
+
+- **Breaking.** GPB keeps CEA products above `output trace`; set `trace=0` to keep nonzero products.
+
 ## [1.0.0] - 2026-12-09
 
 The first stable release: from 1.0.0 a breaking change raises the major number.
