@@ -37,6 +37,7 @@ module bc_mod
     integer                    :: connection(4)=0
     logical                    :: adj_assigned=.false.
     real(8)                    :: ci_ks=0.0d0      ! roughness seen by the fluid on a 103/104 interface
+    integer                    :: partner=0        ! block (index in the mesh) a 101/103 cell is matched to (find_connect)
     ! Ideal gas
     integer                    :: ig_id=0
     integer                    :: ig_n=0
@@ -60,6 +61,8 @@ module bc_mod
     procedure, pass(self)      :: build_wall_fluid
     procedure, pass(self)      :: build_wall_solid
     procedure, pass(self)      :: build_connection
+    procedure, pass(self)      :: build_connection_solid
+    procedure, pass(self)      :: check_ablating_keys
     procedure, pass(self)      :: build_periodic
     procedure, pass(self)      :: build_manifold
     procedure, pass(self)      :: build_gsi_ig
@@ -101,6 +104,24 @@ module bc_mod
 
     module subroutine build_connection(self, sourceini, section, phase)
       class(bc_t),          intent(inout) :: self
+      type(file_ini),       intent(in)    :: sourceini
+      character(len=*),     intent(in)    :: section
+      type(phase_t),        intent(in)    :: phase
+    end subroutine
+
+    !> Connection of a solid phase with ablating = T: the request for the coupled ablating wall 307 (FUSS),
+    !> written where the connection pass makes the cell the FUSS side of a FUSS-MOSE 103 interface
+    module subroutine build_connection_solid(self, sourceini, section, phase)
+      class(bc_t),          intent(inout) :: self
+      type(file_ini),       intent(in)    :: sourceini
+      character(len=*),     intent(in)    :: section
+      type(phase_t),        intent(in)    :: phase
+    end subroutine
+
+    !> The keys of the FUSS ablating wall (ablating, lambda, Tinf, bprime-file, env-file) are read on a wall
+    !> (BC 306) or a connection (BC 307) of a solid phase only: refused on any other face
+    module subroutine check_ablating_keys(self, sourceini, section, phase)
+      class(bc_t),          intent(in)    :: self
       type(file_ini),       intent(in)    :: sourceini
       character(len=*),     intent(in)    :: section
       type(phase_t),        intent(in)    :: phase
@@ -202,6 +223,10 @@ contains
     end if
     self % ci_properties = 0
 
+    ! The FUSS ablating wall keys: refused here on any face but a wall or a connection of a solid phase,
+    ! where the dispatch below would ignore them
+    call check_ablating_keys(self, sourceini, section, phase)
+
     ! General BC properties (independent of phase type) are assigned first, based on the definition string. 
     select case(trim(self % definition))
     case(trim(MARKER_NULL))
@@ -214,6 +239,9 @@ contains
       ! the 104 records (chimera with the other phase) of their bc file
       if (phase % type=='IG' .or. phase % type=='RF') &
         call build_connection(self, sourceini, section, phase)
+      ! Solid phase: ablating = T asks for the coupled ablating wall 307 (check_coupled_ablating, after the
+      ! connection pass, refuses the cells that do not become the FUSS side of a FUSS-MOSE 103 interface)
+      if (phase % type=='SP') call build_connection_solid(self, sourceini, section, phase)
       return
 
     case(trim(MARKER_AXIS))

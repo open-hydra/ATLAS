@@ -3,7 +3,7 @@ module bc_connection_mod
   use bc_block_mod
   implicit none
   private
-  public:: find_periodic, find_connect
+  public:: find_periodic, find_connect, check_coupled_ablating
 
 contains
 
@@ -951,8 +951,10 @@ contains
         do n1 = 1, blk(b1)%face(f1)%Nn
           do m1 = 1, blk(b1)%face(f1)%Nm
             j = i + (n1-1)*blk(b1)%face(f1)%Nm + m1
-            if ((def(j)==101 .or. def(j)==103) .and. adj(j)) &
+            if ((def(j)==101 .or. def(j)==103) .and. adj(j)) then
               blk(b1)%face(f1)%center(m1,n1)%bc%ci_properties(1) = blk(prop(j,1))%id
+              blk(b1)%face(f1)%center(m1,n1)%bc%partner = prop(j,1)
+            endif
             ! Periodic faces (201, find_periodic): the partner block is the number of the mesh (the blocks key of the
             ! section), which the loop above has used as an index; the BC file of the phase numbers its own blocks
             ! (blk%id), as for the connections. With the blocks of more than one phase in the mesh the two differ
@@ -967,6 +969,62 @@ contains
     enddo
 
   end subroutine find_connect
+
+
+  !> The coupled ablating wall 307 is asked for on a connection of a solid phase (ablating = T, see
+  !> build_connection_solid) and written only on the cells that the connection pass made a 103 whose partner
+  !> block carries a gas phase (ideal gas or real fluid): the FUSS side of a FUSS-MOSE interface. Any other
+  !> outcome (no matching face, a block of the same phase, the chimera search, a partner without a gas phase)
+  !> is refused here, before any file is written. Called on every mesh, one block or more.
+  subroutine check_coupled_ablating(blk)
+    implicit none
+    type(BC_block), intent(in) :: blk(:)
+    integer :: b, f, m, n, i, j, k, p, q
+    logical :: gas
+    character(len=:), allocatable :: why, phases
+    character(len=12) :: txt
+
+    do b = 1, size(blk)
+      do f = 1, blk(b)%nfaces
+        do n = 1, blk(b)%face(f)%Nn
+          do m = 1, blk(b)%face(f)%Nm
+            if (blk(b)%face(f)%center(m,n)%bc%sp_id /= 307) cycle
+            why = ''
+            select case (blk(b)%face(f)%center(m,n)%bc%gp_id)
+            case (103)
+              q = blk(b)%face(f)%center(m,n)%bc%partner
+              gas = .false.
+              phases = ''
+              if (q > 0) then
+                do p = 1, size(blk(q)%associated_phase)
+                  if (blk(q)%associated_phase(p)%type == 'IG' .or. blk(q)%associated_phase(p)%type == 'RF') gas = .true.
+                  phases = phases//' '//trim(blk(q)%associated_phase(p)%name)//' ('// &
+                           blk(q)%associated_phase(p)%type//')'
+                enddo
+              endif
+              if (.not. gas) then
+                write(txt,'(I0)') q
+                why = 'its 103 partner [BCB-Block'//trim(txt)//'] carries no gas phase (phases:'//phases//')'
+              endif
+            case (101)
+              why = 'it is connected to a block of its own phase (101)'
+            case (102, 104)
+              why = 'the chimera search resolved it (102/104), a 307 needs a conforming 103 interface'
+            case default
+              why = 'no face of another block matches it (the connection is unresolved)'
+            end select
+            if (len(why) == 0) cycle
+            call fmn2ijk(f, m, n, blk(b)%dim(1), blk(b)%dim(2), blk(b)%dim(3), i, j, k)
+            write(*,'(A,I0,A,I0,A,I0,A,I0,A,I0,A)') '[ERROR] section ['//trim(blk(b)%face(f)%center(m,n)%bc%name)// &
+              '] (coupled ablating wall, BC 307): [BCB-Block', b, '] face ', f, ' cell (', i, ',', j, ',', k, &
+              ') is not the FUSS side of a FUSS-MOSE interface: '//why
+            stop 1
+          enddo
+        enddo
+      enddo
+    enddo
+
+  end subroutine check_coupled_ablating
 
 subroutine invmat(a,b,r)
   implicit none

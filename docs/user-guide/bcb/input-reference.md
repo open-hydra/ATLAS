@@ -117,6 +117,11 @@ Units: every value is SI (Pa, K, J/kg, kg m^-2 s^-1 for `g`, m/s, rad), with two
 | hconv | 0.0 |  |  no | Convective heat-transfer coefficient. |
 | Tref | 0.0 |  |  no | Reference temperature for convection. |
 | eps | 0.0 |  |  no | Wall emissivity. |
+| ablating | F |  |  no | Solid phase (FUSS): T on a wall writes the ablating wall BC 306 (lambda, Tinf, bprime-file, env-file); T on a connection writes BC 307, the FUSS side of a FUSS-MOSE interface (Tinf, bprime-file), whose gas side stays 103. |
+| lambda | 0.0 | >=0 |  no | Blowing-correction exponent of the ablating wall (BC 306); 0 = no correction. |
+| Tinf | 0.0 | >0 |  no | Background temperature of the re-radiation of the ablating wall (BC 306, 307). |
+| bprime-file | none |  |  no | B' table of the ablating wall (BC 306, 307): bare file name, opened by the solver under INPUT/; none = no table (306 only, every env row with chem = 0). |
+| env-file | none |  |  no | Environment time table of the ablating wall (BC 306): bare file name, opened by the solver under INPUT/. |
 | krho | 0.0 |  |  no | Density ratios for dispersed populations. |
 | kV | 1.0 |  |  no | Velocity scaling factors for dispersed populations. |
 | delta | 0.0 | >=0 |  no | Acceleration length of the injected particles (cm; converted to m): > 0 replaces kV by the speed ratio a particle released at rest reaches over this distance (solver's drag law). Given > 0 for every population of the phase, the record 401 becomes 411 and 403 becomes 413, with delta in field 2; not used by 402. |

@@ -9,6 +9,10 @@ donor is (bB,iB,jB,kB) face fB, then phase B must carry a 103 record on
 A donor remapped against the wrong phase's decomposition breaks this at once --
 usually by naming a block the other phase does not have.
 
+A type-307 record (the solid side of a coupled ablating wall) starts with the
+integers of a 103 record and pairs with the 103 record of the other phase as a
+103 does.
+
 A type-104 record (inter-phase chimera) is not reciprocal cell by cell: its
 donors are volume-weighted cells of the other phase. Each of them must lie
 inside a block of the other phase (ghost layers allowed, as in check-bc.py).
@@ -31,7 +35,7 @@ def read_103(path):
             h = tuple(int(x) for x in p[:5])
             d = dims[h[0]]
             d[0] = max(d[0], h[1]); d[1] = max(d[1], h[2]); d[2] = max(d[2], h[3])
-            if int(p[5]) == 103:
+            if int(p[5]) in (103, 307):   # 307: the 103 integers, then Tinf and the B' table
                 d = lines[n+1].split()
                 recs[h] = tuple(int(x) for x in d[:5])
             elif int(p[5]) == 104:
@@ -60,8 +64,8 @@ def check_104(tag, xdon, dims_other):
 def main(fa, fb):
     A, ta, xa, dims_a = read_103(fa)
     B, tb, xb, dims_b = read_103(fb)
-    print(f"  {fa}: {len(A)} type-103 of {ta} records, {len(xa)} type-104 donors")
-    print(f"  {fb}: {len(B)} type-103 of {tb} records, {len(xb)} type-104 donors")
+    print(f"  {fa}: {len(A)} type-103/307 of {ta} records, {len(xa)} type-104 donors")
+    print(f"  {fb}: {len(B)} type-103/307 of {tb} records, {len(xb)} type-104 donors")
 
     bad = []
     if len(A) != len(B):

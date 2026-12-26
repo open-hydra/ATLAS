@@ -1835,6 +1835,71 @@ set_tests_properties(SP-wall-305 PROPERTIES
     ENVIRONMENT "${_TEST_ENV}"
 )
 
+# ---- BCB : SP-ablating-306 (FUSS ablating wall: lambda, Tinf, bprime-file, env-file) ----
+# A wall section of a solid phase with ablating = true is written as BC 306: lambda and Tinf, then the B' table
+# and the environment table as bare names. The deck is FUSS's 1-D case seb_closure; reference/bc.txt is the
+# bc.txt FUSS's case generator wrote for it (FUSS test/pyrolysis/ablation/seb_closure, c872539), not a BCB
+# output: both files must hold the same tokens, numbers compared as numbers (commas turned into blanks, then
+# numdiff.awk at tol = 0), as FUSS reads the records list-directed.
+add_test(
+    NAME    SP-ablating-306
+    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh BCB && sed 's/,/ /g' reference/bc.txt > fromATLAStoSolver/reference-tokens.txt && sed 's/,/ /g' fromATLAStoSolver/bc.txt > fromATLAStoSolver/bc-tokens.txt && awk -v tol=0 -f ${CMAKE_SOURCE_DIR}/test/numdiff.awk fromATLAStoSolver/reference-tokens.txt fromATLAStoSolver/bc-tokens.txt"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/BCB/SP-ablating-306"
+)
+set_tests_properties(SP-ablating-306 PROPERTIES
+    LABELS      "BCB;regression"
+    TIMEOUT     300
+    ENVIRONMENT "${_TEST_ENV}"
+)
+
+# ---- BCB : SP-ablating-306-patches (an ablating wall whose environment table changes face by face) ----
+# FUSS's 2-D slab smoothing/w5 (FUSS 1b55708): the 40 faces of face 4 alternate two environment tables in runs of
+# two. One patch per run (direction = i, index ranges), each a 306 section naming its table; reference/bc.txt is
+# the bc.txt FUSS's case generator wrote, compared token by token as in SP-ablating-306.
+add_test(
+    NAME    SP-ablating-306-patches
+    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh BCB && sed 's/,/ /g' reference/bc.txt > fromATLAStoSolver/reference-tokens.txt && sed 's/,/ /g' fromATLAStoSolver/bc.txt > fromATLAStoSolver/bc-tokens.txt && awk -v tol=0 -f ${CMAKE_SOURCE_DIR}/test/numdiff.awk fromATLAStoSolver/reference-tokens.txt fromATLAStoSolver/bc-tokens.txt"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/BCB/SP-ablating-306-patches"
+)
+set_tests_properties(SP-ablating-306-patches PROPERTIES
+    LABELS      "BCB;regression"
+    TIMEOUT     300
+    ENVIRONMENT "${_TEST_ENV}"
+)
+
+# ---- BCB : SP-ablating-307 (FUSS coupled ablating wall: the solid side of a 103 interface) ----
+# test/MDB/coupled-phases (24 gas/plate interface faces) with the plate side declared a connection with
+# ablating = true, Tinf and bprime-file. The same deck with a plain connection (_run-103) gives the 103 files:
+# the gas file must stay byte-identical, and the plate file must be that 103 file with each 103 header turned
+# 307 and Tinf, bprime-file appended to its unchanged line of integers (to-307.awk). check-coupling.py pairs
+# the 307 records with the gas 103 records; tokens-307.awk counts the 11 values FUSS reads on each 307 line.
+add_test(
+    NAME    SP-ablating-307
+    COMMAND bash -c "rm -rf fromATLAStoSolver _run-103 && ${CMAKE_SOURCE_DIR}/ATLAS.sh BCB && python3 ${CMAKE_SOURCE_DIR}/scripts/check-coupling.py fromATLAStoSolver/gas-bc.txt fromATLAStoSolver/plate-bc.txt && awk -v n307=24 -f tokens-307.awk fromATLAStoSolver/plate-bc.txt && mkdir _run-103 && cp gas-phase.txt plate-phase.txt mesh.tec _run-103/ && sed 's/^face4 = abl-if$/face4 = connection/' input.ini > _run-103/input.ini && cd _run-103 && ${CMAKE_SOURCE_DIR}/ATLAS.sh BCB && cd .. && cmp fromATLAStoSolver/gas-bc.txt _run-103/fromATLAStoSolver/gas-bc.txt && awk -f to-307.awk _run-103/fromATLAStoSolver/plate-bc.txt > fromATLAStoSolver/plate-bc-expected.txt && cmp fromATLAStoSolver/plate-bc-expected.txt fromATLAStoSolver/plate-bc.txt"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/BCB/SP-ablating-307"
+)
+set_tests_properties(SP-ablating-307 PROPERTIES
+    LABELS      "BCB;regression"
+    TIMEOUT     300
+    ENVIRONMENT "${_TEST_ENV}"
+)
+
+# ---- BCB : SP-ablating-refused (the ablating wall keys and the 307 request, refused) ----
+# refusals.sh edits the decks of SP-ablating-306 and SP-ablating-307 once per case: 306 with a key missing, its
+# keys without ablating = true, a file name with a slash, Tinf = 0; 307 on a one-block mesh (unmatched), on the
+# gas side, between two blocks of one solid phase (101), against a second solid phase, on a chimera face, with
+# bprime-file missing and with lambda. Each must stop with status 1 and its [ERROR] line, and write no bc file.
+add_test(
+    NAME    SP-ablating-refused
+    COMMAND bash -c "bash refusals.sh ${CMAKE_SOURCE_DIR}/ATLAS.sh"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/BCB/SP-ablating-refused"
+)
+set_tests_properties(SP-ablating-refused PROPERTIES
+    LABELS      "BCB;regression"
+    TIMEOUT     300
+    ENVIRONMENT "${_TEST_ENV}"
+)
+
 # ---- STB : x-variable -------------
 add_test(
     NAME    x-variable

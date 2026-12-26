@@ -94,6 +94,8 @@ program BCB
       call find_connect(blk,force_connect,chimeraon)
       if (chimeraon) call chimera_wrapper(blk,force_chimera,m)
     endif
+    ! A coupled ablating wall (307) is written only on the FUSS side of a FUSS-MOSE 103 interface
+    call check_coupled_ablating(blk)
     call check_face_coverage(blk, chimeraon)
 
     ! BC writing
