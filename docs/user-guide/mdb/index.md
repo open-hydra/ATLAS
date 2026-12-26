@@ -49,7 +49,7 @@ MDB splits a multi-block structured grid — and its solution field if one is pr
 
     ---
 
-    Declare `MDB-Phase1` and `MDB-Phase2` to split a coupled case. Two phases sharing one mesh (a gas and its Eulerian condensed phase) take one decomposition with `same-cut = true`; a fluid over a solid is decomposed phase by phase, the type-`103`/`104` interface records are remapped against the *other* phase's decomposition, and MDB reports how many interface cells face a partner on another rank.
+    Declare `MDB-Phase1` and `MDB-Phase2` to split a coupled case. Two phases sharing one mesh (a gas and its Eulerian condensed phase) take one decomposition with `same-cut = true`; a fluid over a solid is decomposed phase by phase, the type-`103`/`307`/`104` interface records are remapped against the *other* phase's decomposition, and MDB reports how many interface cells face a partner on another rank.
 
     **When to use:** any case with two phase files.
 

@@ -86,6 +86,7 @@ contains
     integer :: don(4), cn(9)
     integer :: cn_tail(9), ios_tail
     character(len=32) :: tail
+    character(len=MAXLINE) :: rest307, outl
     integer, allocatable :: ldim(:,:), llo(:,:), lhi(:,:)
     integer, allocatable :: dldim(:,:), dllo(:,:), dlhi(:,:)
     logical :: have_donor
@@ -186,7 +187,7 @@ contains
 
                 select case(t)
 
-                case(101, 103, 201)
+                case(101, 103, 201, 307)
                   call get_line(rec_hdr(r)+1, line)
                   read(line,*,iostat=ierr) cn(1:9)
                   if (ierr /= 0) then
@@ -194,15 +195,23 @@ contains
                     call finish(); return
                   endif
                   tail = ''
-                  if (t == 103) then
-                    ! Fluid phases append the interface roughness to a 103 record: carry
-                    ! its text over unchanged. Older files have none, and are written as before.
-                    read(line,*,iostat=ios_tail) cn_tail(1:9), tail
-                    if (ios_tail /= 0) tail = ''
+                  rest307 = ''
+                  if (t == 103 .or. t == 307) then
+                    if (t == 103) then
+                      ! Fluid phases append the interface roughness to a 103 record: carry
+                      ! its text over unchanged. Older files have none, and are written as before.
+                      read(line,*,iostat=ios_tail) cn_tail(1:9), tail
+                      if (ios_tail /= 0) tail = ''
+                    else
+                      ! A 307 (the solid side of a coupled ablating wall) is the 103 integers, then
+                      ! Tinf and the B' table. A list-directed read would stop at the comma after
+                      ! Tinf and drop the table: keep the text after the ninth value as it is.
+                      rest307 = line(pos_after_values(line, 9):len_trim(line))
+                    endif
                     ! Inter-phase connection: the donor is numbered in the other
                     ! phase, so it must be located in that phase's decomposition.
                     if (.not. have_donor) then
-                      write(*,'(A)') ' [ERROR] type-103 (inter-phase) record found but no donor-phase'
+                      write(*,'(A,I0,A)') ' [ERROR] type-', t, ' (inter-phase) record found but no donor-phase'
                       write(*,'(A)') '         decomposition was supplied. Declare both phases with'
                       write(*,'(A)') '         [MDB-Phase1]/[MDB-Phase2] so MDB can remap the coupling.'
                       ierr = 1; call finish(); return
@@ -218,6 +227,10 @@ contains
                   write(line,'(9I8)') q, qi, qj, qk, cn(5), cn(6), cn(7), cn(8), cn(9)
                   if (len_trim(tail) > 0) &
                     line = trim(line)//repeat(' ', max(1, 16-len_trim(tail)))//trim(tail)
+                  if (t == 307) then
+                    outl = line(1:72)//rest307(1:len_trim(rest307))
+                    line = outl
+                  endif
                   call put(trim(line)//NL)
 
                 case(102, 104)
@@ -645,6 +658,34 @@ contains
     integer, intent(in) :: t
     np = prop_lines(t, dp_schema)
   end function nprop_lines
+
+
+  !> Position just past the n-th value of a list-directed line (values separated by
+  !> blanks or commas): line(pos:) is the text that follows them, separators included.
+  !> len_trim(line)+1 when the line holds n values or fewer.
+  pure integer function pos_after_values(line, n) result(pos)
+    character(len=*), intent(in) :: line
+    integer,          intent(in) :: n
+    integer :: k, cnt
+    logical :: in_value
+
+    pos = len_trim(line) + 1
+    cnt = 0
+    in_value = .false.
+    do k = 1, len_trim(line)
+      if (line(k:k) == ' ' .or. line(k:k) == ',') then
+        if (in_value .and. cnt == n) then
+          pos = k
+          return
+        endif
+        in_value = .false.
+      elseif (.not. in_value) then
+        in_value = .true.
+        cnt = cnt + 1
+      endif
+    enddo
+
+  end function pos_after_values
 
 
   pure logical function consistent_face(f, i, j, k, dim) result(res)

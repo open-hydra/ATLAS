@@ -2103,6 +2103,41 @@ set_tests_properties(coupled-phases-chimera-ks PROPERTIES
     ENVIRONMENT "${_TEST_ENV}"
 )
 
+# ---- MDB : coupled-phases-307 (the solid side of a coupled ablating wall) -------
+# coupled-phases-ks with the plate side of the interface an ablating connection: BCB
+# writes each plate interface face as 307, the integers of its 103 record, then Tinf
+# and the B' table. MDB remaps a 307 donor against the gas phase's decomposition, as a
+# 103's, and keeps the text after the nine integers as it is (a list-directed read
+# would stop at the comma after Tinf and drop the table's name). check.sh: both split
+# files consistent, 24 reciprocal pairs, the decompositions of coupled-phases, the gas
+# file of coupled-phases-ks byte for byte, 11 values on every 307 line, and the plate
+# file equal to coupled-phases' split plate file with each 103 turned into the 307 of
+# [abl-if] (to-307.awk of SP-ablating-307).
+add_test(
+    NAME    coupled-phases-307
+    COMMAND bash -c "rm -rf fromATLAStoSolver && ${CMAKE_SOURCE_DIR}/ATLAS.sh BCB MDB && ./check.sh ${CMAKE_SOURCE_DIR}/scripts"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/MDB/coupled-phases-307"
+)
+set_tests_properties(coupled-phases-307 PROPERTIES
+    LABELS      "MDB;regression"
+    TIMEOUT     300
+    ENVIRONMENT "${_TEST_ENV}"
+)
+
+# ---- MDB : coupled-phases-307-refused (a 307 split without the gas phase) ------
+# The solid phase of coupled-phases-307 split alone (flat [MDB-Parameters]): a 307
+# donor cannot be remapped from one phase, so MDB must stop as for a 103 (refused.sh).
+add_test(
+    NAME    coupled-phases-307-refused
+    COMMAND bash -c "./refused.sh ${CMAKE_SOURCE_DIR}"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test/MDB/coupled-phases-307"
+)
+set_tests_properties(coupled-phases-307-refused PROPERTIES
+    LABELS      "MDB;regression"
+    TIMEOUT     300
+    ENVIRONMENT "${_TEST_ENV}"
+)
+
 # ---- MDB : split-longest (cut axis) -------------
 add_test(
     NAME    split-longest
