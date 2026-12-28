@@ -328,9 +328,9 @@ UC2 = CondensedMaterial("UC2", cp=..., rho=..., k=...)     # your data
 
 | `material` | k(T) [W/m/K], T in K |
 |---|---|
-| `Graphite` | $134.0 - 0.1074\,T + 3.719\times10^{-5}\,T^2$ |
+| `Graphite` | $131.2 - 0.08432\,T + 1.96\times10^{-5}\,T^2$ |
 | `ZrC` | $0.5209 + 9.812\times10^{-4}\,T + 1.045\times10^{-7}\,T^2$ |
-| `Zircaloy` | $131.2 - 0.08432\,T + 1.96\times10^{-5}\,T^2$ |
+| `Zircaloy` | $12.767 - 5.4348\times10^{-4}\,T + 8.9818\times10^{-6}\,T^2$ |
 | `ZrHx` | 16 |
 | `UC2` | linear interpolation of 32 measured points between 372.0 and 3073.15 K, constant beyond them |
 | `Mo30W` | $0.7\,k_\text{Mo} + 0.3\,k_\text{W}$, with piecewise polynomials for molybdenum and tungsten |
