@@ -78,6 +78,8 @@ face4 = wall_hot        ; a named section, defined below
 [Block Connectivity](./connectivity.md) before using either. The one optional key is `ks` (or `ks-file`) in a
 section of a fluid phase: the wall roughness the fluid sees where the face becomes a multi-solver interface,
 written on its `103` (connection) or `104` (chimera) records. `0`, the default, is a smooth interface.
+A `connection` section of a solid phase may set `ablating = true` (with `Tinf` and `bprime-file`): its faces
+become the FUSS side of a coupled ablating wall, `307`, see [Ablating wall (FUSS)](#ablating-wall-fuss).
 
 ---
 
@@ -174,6 +176,7 @@ values through `*-time-file` keys.
 | Convection + radiative flux | `hconv` **and** `qrad` **and** `Tref` | `303` |
 | Radiative exchange | `eps` **and** `Tref` | `304` |
 | Convection + radiative exchange | `hconv` **and** `eps` **and** `Tref`, no `qrad` | `305` |
+| Ablating wall | `ablating = true` **and** `lambda`, `Tinf`, `bprime-file`, `env-file` (tested first) | `306` |
 
 A solid-phase wall whose keys select none of these records (for example `q` and `T` together, or `hconv`
 without `Tref`) gets no wall record: its faces are written with BC id 0, as upstream writes them, with a
@@ -187,6 +190,7 @@ WARNING that names the section and the keys given.
 | `qrad` | Radiative heat flux |
 | `eps` | Wall emissivity |
 | `q-time-file`, `T-time-file` | Time series replacing the corresponding scalar |
+| `ablating`, `lambda`, `Tinf`, `bprime-file`, `env-file` | Ablating wall, see [Ablating wall (FUSS)](#ablating-wall-fuss) |
 
 ```ini
 [wall_solid_T]
@@ -232,6 +236,67 @@ q-time-file = wall_q.dat
     matching none of the five variants above leaves the BC id at `0`, so the face
     is written as `null` with no error. Note `304` needs `eps` *and* `Tref` —
     `eps` alone does not select it.
+
+#### Ablating wall (FUSS)
+
+The ablating wall of the solid solver FUSS: the surface energy balance with the B′ tables of the material.
+`ablating = true` selects it on two kinds of section of a **solid phase**:
+
+| Section | Keys (all required) | Output ID | Payload |
+|---|---|---|---|
+| `type = wall` | `ablating = true`, `lambda`, `Tinf`, `bprime-file`, `env-file` | `306` | `lambda, Tinf, bprime-file, env-file` |
+| `type = connection` | `ablating = true`, `Tinf`, `bprime-file` | `307` | the `103` integers, then `Tinf, bprime-file` |
+
+| Key | Meaning |
+|---|---|
+| `ablating` | `true` selects the ablating wall (default `false`) |
+| `lambda` | Blowing-correction exponent, `>= 0` (`0` = no correction); `306` only |
+| `Tinf` | Background temperature of the re-radiation [K], `> 0` |
+| `bprime-file` | B′ table of the face; `none` = no table (`306` only, every row of the environment table with `chem = 0`) |
+| `env-file` | Environment time table of the face (`t p_w rhoeUeCH0 h_r q_rad chem hconv T_edge`); `306` only |
+
+The two file names are written **bare** into the record, like the time files of `301`/`302`: FUSS opens them
+as `INPUT/<name>`. A name keeps at most 32 characters and may hold no blank, comma, slash, semicolon, quote or
+asterisk (FUSS reads the record list-directed). The table formats are FUSS's: see its *Boundary Conditions*
+page.
+
+`307` is the solid side of a FUSS–MOSE coupled interface whose wall ablates (FUSS takes `p_w`, `rhoeUeCH`, `h_r`
+and `q_rad` from the coupling, with `lambda = 0`): the face is declared `connection` on both blocks, the gas
+side a plain connection that stays `103`, the solid side a named section with `ablating = true`. Where the
+connection pass pairs a solid face with a gas face, BCB writes `307` with the integers the `103` record would
+carry, unchanged, followed by `Tinf` and the B′ table. Every other outcome stops BCB with an `[ERROR]`: a face
+the connection pass leaves unmatched, a face connected to a block of its own phase (`101`), a face resolved by
+the chimera search, a `103` partner that carries no gas phase. A `chimera` section, a face of a gas or dispersed
+phase, a missing key, `lambda` or `env-file` on a `307`, and the ablating keys without `ablating = true` are
+refused the same way.
+
+```ini
+[BCB-Block1]
+phase = gas
+face3 = connection          ; the gas side stays 103
+
+[BCB-Block2]
+phase = plate
+face2 = ablating_wall       ; 306
+face4 = ablating_interface  ; 307
+
+[ablating_wall]
+type        = wall
+ablating    = true
+lambda      = 0.5
+Tinf        = 300.0
+bprime-file = bprime_tacot_earth.dat
+env-file    = env_atc21.dat
+
+[ablating_interface]
+type        = connection
+ablating    = true
+Tinf        = 300.0
+bprime-file = bprime_tacot_earth.dat
+```
+
+An environment table that changes along the wall is given by patches, one `306` section per table (see
+`test/BCB/SP-ablating-306-patches`).
 
 ---
 

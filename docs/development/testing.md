@@ -97,6 +97,10 @@ tool. The tests labelled `tutorial` hold the [Tutorials](../tutorials/index.md):
 | `IG-multigrid-2D` | BCB | `BCB/IG-multigrid-2D` | `MG-levels = 3` on a pure-2D mesh: `bc2.txt` and `bc3.txt` are pure 2D, equal to `bc.txt` of the level meshes given directly. |
 | `BCB-direction-refused` | BCB | `BCB/IG-xtheta-variable-T` | A direction letter outside x, y, z, r, t, i, j, k (here `X`) stops BCB naming the key. |
 | `SP-wall-305` | BCB | `BCB/SP-wall-305` | A solid wall with `hconv`, `eps` and `Tref` is written as BC 305 with the payload in the order FUSS reads it (`hconv, eps, Tref`); `eps` and `Tref` alone stay 304. |
+| `SP-ablating-306` | BCB | `BCB/SP-ablating-306` | A solid wall with `ablating = true` is written as BC 306 (`lambda, Tinf, bprime-file, env-file`): token by token the `bc.txt` FUSS's case generator wrote for its 1-D case seb_closure. |
+| `SP-ablating-306-patches` | BCB | `BCB/SP-ablating-306-patches` | An ablating wall whose environment table alternates along the face, one index patch per run of equal tables: token by token the `bc.txt` of FUSS's smoothing case w5. |
+| `SP-ablating-307` | BCB | `BCB/SP-ablating-307` | A solid connection with `ablating = true` on a gas/plate interface: the plate records become 307 (the 103 integers, unchanged, then `Tinf, bprime-file`), the gas file stays that of the 103 deck. |
+| `SP-ablating-refused` | BCB | `BCB/SP-ablating-refused` | The ablating wall refused: a missing key, its keys without `ablating = true`, a file name that is not bare, `Tinf = 0`, `lambda` on a 307, and a 307 off a solid-gas 103 interface (unmatched, gas side, own phase, solid partner, chimera). |
 | `mesh-p3d-fallback` | BCB | `BCB/mesh-p3d-fallback` | An unreadable `mesh.p3d` is followed by `mesh.szplt` with a WARNING naming both files. |
 | `IG-table-header-skipped` | BCB | `BCB/IG-table-header-skipped` | A table row that is not two numbers is skipped with a WARNING; the product is that of the file without the row. |
 | `IG-table-not-monotone` | BCB | `BCB/IG-table-not-monotone` | A table whose coordinate column turns back is refused: the reader names the row and BCB says the file is refused for its content. |
@@ -236,6 +240,8 @@ tool. The tests labelled `tutorial` hold the [Tutorials](../tutorials/index.md):
 | `dispersed-populations` | BCB + MDB | `MDB/dispersed-populations` | A dispersed phase with two materials, one of them in two populations, on two multigrid levels: the per-(material, population) tables are split block by block. |
 | `coupled-phases-ks` | BCB + MDB | `MDB/coupled-phases-ks` | `coupled-phases` with a uniform roughness `ks` on the gas connection: MDB carries it through the split; the solid files are unchanged. |
 | `coupled-phases-ksfile` | BCB + MDB | `MDB/coupled-phases-ksfile` | The same interface with a real-fluid gas and `ks` read from a file along x: each 103 record gets the value at its own centre. |
+| `coupled-phases-307` | BCB + MDB | `MDB/coupled-phases-307` | `coupled-phases-ks` with the plate side of the interface an ablating connection: every plate interface face is written `307` (the `103` integers, then `Tinf` and the B′ table); MDB remaps its donor against the gas phase's decomposition as a `103`'s and keeps `Tinf` and the table as written; the gas file is that of `coupled-phases-ks`, byte for byte. |
+| `coupled-phases-307-refused` | MDB | `MDB/coupled-phases-307` | The solid phase of `coupled-phases-307` split alone: a `307` donor cannot be remapped from one phase, so MDB stops as for a `103`. |
 | `cell-volume` | BCB, ICB, STB | `common` | The cell volume of `grid.f90` (`compute_volume`, the program `cell_volume_check`) is the trilinear volume of the solvers, against a Gauss quadrature of the Jacobian, to 1e-12: on 1200 twisted cells; on a block of jittered nodes inside a box, whose volumes sum to the box to 1e-13, and its mirror image (left-handed), whose volumes are the same; on plane-faced cells (affine, frustum, wedge) against their closed forms, to 1e-13; zero on a flat cell. |
 
 ## Test Families And Their Intent
@@ -266,6 +272,7 @@ BCB tests check that boundary-condition definitions are translated into correct 
 - `IG-multigrid-2D`: validate the coarse levels of a pure-2D mesh (pure 2D on every level).
 - `IG-force-connect-plate`, `IG-plate-keys`, `IG-keys-documented`, `IG-renamed-keys-lenient`, `IG-time-file-long-name`, `IG-table-header-skipped`: validate `BC-force-connect` on a declared inlet, the documented keys and defaults that must not stop BCB, the keys of older decks, the series file names and the tables with a non-numeric row.
 - `SP-wall-305`: validate the choice between the solid-wall records 304 and 305 and the order of the 305 payload.
+- `SP-ablating-306`, `SP-ablating-306-patches`, `SP-ablating-307`, `SP-ablating-refused`: validate the FUSS ablating wall (306) and coupled ablating wall (307) records against the files FUSS's case generators write, the 307 written only on the solid side of a solid-gas 103 interface, and the refusals.
 - `IG-melting`, `IG-pyrolysis`, `IG-ablation`: validate the gas-surface variants `503` (melting), `504` (pyrolysis,
   `pyrolysis-model = HTPB`) and `505` (surface reactions, `surface-reactions = bradley`).
 - `IG-carbon-phenolic`, `IG-carbon-phenolic-profile`, `IG-carbon-phenolic-refused`: validate `506`, the pyrolysing

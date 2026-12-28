@@ -187,7 +187,7 @@ Example (`id = 301`, prescribed heat flux):
 
 ---
 
-### `301`–`305` — Wall (FUSS solver)
+### `301`–`307` — Wall (FUSS solver)
 
 | ID | Payload fields (in order) |
 |----|--------------------------|
@@ -196,6 +196,8 @@ Example (`id = 301`, prescribed heat flux):
 | `303` | `hconv, qrad, Tref` |
 | `304` | `eps, Tref` |
 | `305` | `hconv, eps, Tref` |
+| `306` | `lambda, Tinf, bprime-file, env-file` (the two names bare) |
+| `307` | `bs is js ks fs d11 d12 d21 d22` of the `103` record, then `Tinf, bprime-file`, on one line |
 
 `hconv` = convective heat transfer coefficient; `q` = heat flux; `T` = wall temperature; `qrad` = radiative heat flux; `eps` = wall emissivity; `Tref` = reference temperature for convective coupling.
 
@@ -207,6 +209,15 @@ Example (`id = 302`, prescribed wall temperature, solid phase):
 ```
        1       1       2       1       4     302
   3.9300000000000000E+02,
+```
+
+Example (`id = 306`, ablating wall, and `id = 307`, the solid side of a coupled ablating wall):
+
+```
+       1     100       1       1       2     306
+  5.0000000000000000E-01,  3.0000000000000000E+02, bprime_tacot_earth.dat, env_atc21.dat,
+       1       1       8       1       4     307
+       1       1       1       1       3       1       0       0       1  3.0000000000000000E+02, bprime_tacot_earth.dat,
 ```
 
 ---

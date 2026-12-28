@@ -1,6 +1,7 @@
 submodule (bc_mod) bc_wall_mod
-  use bcb_config_mod, only: bcb_wall_fluid_config_t, bcb_wall_solid_config_t, &
-                            load_bcb_wall_fluid_config, load_bcb_wall_solid_config
+  use bcb_config_mod, only: bcb_wall_fluid_config_t, bcb_wall_solid_config_t, bcb_ablating_config_t, &
+                            load_bcb_wall_fluid_config, load_bcb_wall_solid_config, load_bcb_ablating_config
+  use input_keys_mod, only: input_keys_refuse_or_warn
 
   implicit none
 
@@ -70,9 +71,52 @@ contains
   module procedure build_wall_solid
     implicit none
     type(bcb_wall_solid_config_t) :: cfg
+    type(bcb_ablating_config_t)   :: abl
     character(len=:), allocatable :: given
 
     call load_bcb_wall_solid_config(sourceini, section, cfg)
+    call load_bcb_ablating_config(sourceini, section, abl)
+
+    ! Ablating wall (FUSS BC 306): lambda, Tinf, bprime-file, env-file. Selected by ablating = T before
+    ! the records below, whose keys it does not carry
+    if (abl%ablating) then
+      given = ''
+      if (.not. abl%has_lambda)      given = given//', lambda'
+      if (.not. abl%has_Tinf)        given = given//', Tinf'
+      if (.not. abl%has_bprime_file) given = given//', bprime-file'
+      if (.not. abl%has_env_file)    given = given//', env-file'
+      if (len(given) > 0) then
+        write(*,'(A)') '[ERROR] section ['//trim(self%name)//'] (ablating wall, BC 306): missing key(s) '//given(3:)// &
+                       ': the record is lambda, Tinf, bprime-file, env-file'
+        stop 1
+      endif
+      if (trim(abl%env_file) == 'none') then
+        write(*,'(A)') '[ERROR] section ['//trim(self%name)//'] (ablating wall, BC 306): env-file = none, the wall'// &
+                       ' needs its environment time table (only bprime-file may be none)'
+        stop 1
+      endif
+      call check_bare_name(self, 'bprime-file', abl%bprime_file)
+      call check_bare_name(self, 'env-file', abl%env_file)
+      given = ''
+      if (cfg%has_q)          given = given//', q'
+      if (cfg%has_q_timefile) given = given//', q-time-file'
+      if (cfg%has_T)          given = given//', T'
+      if (cfg%has_T_timefile) given = given//', T-time-file'
+      if (cfg%has_qrad)       given = given//', qrad'
+      if (cfg%has_hconv)      given = given//', hconv'
+      if (cfg%has_eps)        given = given//', eps'
+      if (cfg%has_Tref)       given = given//', Tref'
+      if (len(given) > 0) call input_keys_refuse_or_warn('section ['//trim(self%name)//'] (ablating wall, BC 306):'// &
+                                                         ' key(s) '//given(3:)//' not honoured, the 306 record carries'// &
+                                                         ' lambda, Tinf, bprime-file, env-file only')
+      self % sp_id = 306
+      self % sp_n = 4
+      ! sp_time marks the values written as bare file names (write_sp_bc)
+      self % sp_properties = [abl%lambda, abl%Tinf, 0.0_R8, 0.0_R8]
+      self % sp_time = [.false., .false., .true., .true.]
+      self % sp_time_file = [character(len=32) :: '', '', abl%bprime_file, abl%env_file]
+      return
+    endif
 
     ! Heat flux
     if (cfg%has_q .and. .not. cfg%has_T .and. .not. cfg%has_qrad) then
@@ -153,5 +197,100 @@ contains
     endif
 
   end procedure build_wall_solid
+
+
+  module procedure build_connection_solid
+    implicit none
+    type(bcb_ablating_config_t)   :: abl
+    character(len=:), allocatable :: given
+
+    call load_bcb_ablating_config(sourceini, section, abl)
+    if (.not. abl%ablating) return
+
+    given = ''
+    if (.not. abl%has_Tinf)        given = given//', Tinf'
+    if (.not. abl%has_bprime_file) given = given//', bprime-file'
+    if (len(given) > 0) then
+      write(*,'(A)') '[ERROR] section ['//trim(self%name)//'] (coupled ablating wall, BC 307): missing key(s) '//given(3:)// &
+                     ': the record is the 103 connection integers, then Tinf, bprime-file'
+      stop 1
+    endif
+    if (trim(abl%bprime_file) == 'none') then
+      write(*,'(A)') '[ERROR] section ['//trim(self%name)//'] (coupled ablating wall, BC 307): bprime-file = none, but a'// &
+                     ' coupled face always runs the B'' balance (chem = 1): give its B'' table'
+      stop 1
+    endif
+    call check_bare_name(self, 'bprime-file', abl%bprime_file)
+    given = ''
+    if (abl%has_lambda)   given = given//', lambda'
+    if (abl%has_env_file) given = given//', env-file'
+    if (len(given) > 0) call input_keys_refuse_or_warn('section ['//trim(self%name)//'] (coupled ablating wall, BC 307):'// &
+                                                       ' key(s) '//given(3:)//' not honoured, a coupled face runs at'// &
+                                                       ' lambda = 0 with p_w, rhoeUeCH, h_r, q_rad from the exchange')
+    ! A request: written as 307 where the connection pass makes the cell a 103 with a gas block
+    ! (check_coupled_ablating refuses any other outcome); Tinf as a number, the B' table bare
+    self % sp_id = 307
+    self % sp_n = 2
+    self % sp_properties = [abl%Tinf, 0.0_R8]
+    self % sp_time = [.false., .true.]
+    self % sp_time_file = [character(len=32) :: '', abl%bprime_file]
+  end procedure build_connection_solid
+
+
+  module procedure check_ablating_keys
+    implicit none
+    type(bcb_ablating_config_t)   :: abl
+    character(len=:), allocatable :: given, phase_label
+
+    call load_bcb_ablating_config(sourceini, section, abl)
+    if (.not. abl%ablating) then
+      given = ''
+      if (abl%has_lambda)      given = given//', lambda'
+      if (abl%has_Tinf)        given = given//', Tinf'
+      if (abl%has_bprime_file) given = given//', bprime-file'
+      if (abl%has_env_file)    given = given//', env-file'
+      if (len(given) > 0) call input_keys_refuse_or_warn('section ['//trim(self%name)//']: key(s) '//given(3:)// &
+                                                         ' not honoured without ablating = T (the ablating wall of a'// &
+                                                         ' solid phase: BC 306 on a wall, 307 on a connection)')
+      return
+    endif
+    if (phase%type == 'SP' .and. (trim(self%definition) == trim(MARKER_WALL) .or. &
+                                  trim(self%definition) == trim(MARKER_CONN))) return
+
+    if (phase%type /= 'SP') then
+      phase_label = 'phase '//trim(phase%name)
+      if (len_trim(phase%name) == 0) phase_label = 'the unnamed phase'
+      write(*,'(A)') '[ERROR] section ['//trim(self%name)//'] (type = '//trim(self%definition)//'): ablating = T on a'// &
+                     ' face of '//phase_label//' ('//phase%type//'), which is not a solid phase: the ablating wall is'// &
+                     ' the FUSS side (BC 306 on a wall, 307 on a connection), the gas side of a coupled ablating wall'// &
+                     ' stays 103 (a connection without ablating)'
+    elseif (trim(self%definition) == trim(MARKER_CHIM)) then
+      write(*,'(A)') '[ERROR] section ['//trim(self%name)//'] (type = chimera): ablating = T, but the coupled ablating'// &
+                     ' wall 307 needs a conforming interface, matched face centre to face centre: declare the face'// &
+                     ' connection'
+    else
+      write(*,'(A)') '[ERROR] section ['//trim(self%name)//'] (type = '//trim(self%definition)//'): ablating = T is'// &
+                     ' read on a wall (BC 306) or a connection (BC 307) of a solid phase only'
+    endif
+    stop 1
+  end procedure check_ablating_keys
+
+
+  !> A file name of a 306/307 record is written bare and read list-directed by FUSS: a blank, comma, slash,
+  !> semicolon, quote or asterisk would end or split the value, and the solver would open another file
+  subroutine check_bare_name(self, key, name)
+    implicit none
+    class(bc_t),      intent(in) :: self
+    character(len=*), intent(in) :: key, name
+    character(len=*), parameter  :: separators = ' ,/;*''"'//achar(9)
+
+    if (len_trim(name) > 0) then
+      if (scan(trim(adjustl(name)), separators) == 0) return
+    endif
+    write(*,'(A)') '[ERROR] key '//key//' of section ['//trim(self%name)//']: "'//trim(name)//'" is not a bare'// &
+                   ' file name (no blank, comma, slash, semicolon, quote or asterisk: the solver reads the record'// &
+                   ' list-directed and opens INPUT/<name>)'
+    stop 1
+  end subroutine check_bare_name
 
 end submodule bc_wall_mod

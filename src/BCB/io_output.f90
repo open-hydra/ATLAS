@@ -236,7 +236,9 @@ module io_write_bc_mod
             else
               print_id = this % sp_id
             endif
-
+            ! Coupled ablating wall: a 103 cell whose connection section asked for it (ablating = T) is the FUSS
+            ! side of the interface (check_coupled_ablating has refused every other outcome of the request)
+            if (this % gp_id == 103 .and. this % sp_id == 307) print_id = 307
 
             if     (mesh_cfg%meshType==-1) then
               write(unitfile,'(4I8)') blk(b) % id, Ai, f, print_id
@@ -255,6 +257,8 @@ module io_write_bc_mod
               do i = 1, size(this % connection)
                 write(unitfile,'(I8)',advance='no') this % connection(i)
               enddo
+              ! 307: the 103 integers, then Tinf and the B' table on the same line (FUSS reads 11 values)
+              if (print_id == 307) call write_sp_values(this)
               write(unitfile,'(A)') ''
 
             case(102, 104)
@@ -263,17 +267,9 @@ module io_write_bc_mod
             end select
 
             select case (print_id)
-            ! 300-series -> wall
-            case(301:309)
-              do i = 1, this % sp_n
-                if (allocated(this % sp_time)) then
-                  if (this % sp_time(i)) then
-                    write(unitfile,'(X,A,A1)',advance='no') trim(this % sp_time_file(i)),','
-                  endif
-                else
-                  write(unitfile,'(ES24.16,A1)',advance='no') this % sp_properties(i),','
-                endif
-              enddo
+            ! 300-series -> wall (a 307 has written its values on the connection line above)
+            case(301:306, 308:309)
+              call write_sp_values(this)
               write(unitfile,'(A)') ''
               
             end select
@@ -288,6 +284,29 @@ module io_write_bc_mod
     close(unitfile)
 
   end subroutine write_sp_bc
+
+
+  !> The values of a solid-phase wall record on the current line, each followed by a comma: a real (ES24.16),
+  !> or a file name written bare where sp_time is set: the time file of 301/302, the B' table and the env
+  !> table of 306, the B' table of 307. Before 306 only the one-value time-file records set sp_time (sp_n = 1,
+  !> sp_time(1) = T), which are written as they were.
+  subroutine write_sp_values(bc)
+    use bc_mod, only: bc_t
+    implicit none
+    type(bc_t), intent(in) :: bc
+    integer                :: i
+
+    do i = 1, bc % sp_n
+      if (allocated(bc % sp_time)) then
+        if (bc % sp_time(i)) then
+          write(unitfile,'(X,A,A1)',advance='no') trim(bc % sp_time_file(i)),','
+          cycle
+        endif
+      endif
+      write(unitfile,'(ES24.16,A1)',advance='no') bc % sp_properties(i),','
+    enddo
+
+  end subroutine write_sp_values
 
 
   subroutine write_dp_bc(name,blk,level)

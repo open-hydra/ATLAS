@@ -143,6 +143,23 @@ module bcb_config_mod
     logical  :: has_eps = .false.
   end type bcb_wall_solid_config_t
 
+  !> FUSS ablating wall of a solid phase: ablating = T on a wall writes BC 306 (lambda, Tinf, bprime-file,
+  !> env-file); on a connection it writes BC 307 where the connection pass makes the face the FUSS side of a
+  !> FUSS-MOSE 103 interface (the 103 integers, then Tinf, bprime-file). The file names are written bare, like
+  !> the time files of 301 and 302, and keep 32 characters (get_file_name32).
+  type, public :: bcb_ablating_config_t
+    logical  :: ablating = .false.
+    real(R8) :: lambda = 0.0_R8
+    real(R8) :: Tinf = 0.0_R8
+    character(len=32) :: bprime_file = 'none'
+    character(len=32) :: env_file = 'none'
+    logical  :: has_ablating = .false.
+    logical  :: has_lambda = .false.
+    logical  :: has_Tinf = .false.
+    logical  :: has_bprime_file = .false.
+    logical  :: has_env_file = .false.
+  end type bcb_ablating_config_t
+
   type, public :: bcb_ig_boundary_config_t
     real(R8) :: p0 = 0.0_R8
     real(R8) :: T0 = 0.0_R8
@@ -211,6 +228,7 @@ module bcb_config_mod
   public :: load_bcb_connection_config
   public :: load_bcb_wall_fluid_config
   public :: load_bcb_wall_solid_config
+  public :: load_bcb_ablating_config
   public :: load_bcb_ig_boundary_config
   public :: load_bcb_gsi_fluid_config
   public :: load_bcb_dp_boundary_config
@@ -693,6 +711,33 @@ contains
     cfg%has_eps = error == 0
     if (.not. cfg%has_eps) cfg%eps = 0.0_R8
   end subroutine load_bcb_wall_solid_config
+
+  subroutine load_bcb_ablating_config(sourceini, section, cfg)
+    implicit none
+    type(file_ini), intent(in)               :: sourceini
+    character(*), intent(in)                 :: section
+    type(bcb_ablating_config_t), intent(out) :: cfg
+
+    integer :: error
+
+    call sourceini%get(section_name=section, option_name='ablating', val=cfg%ablating, error=error)
+    cfg%has_ablating = error == 0
+    if (.not. cfg%has_ablating) cfg%ablating = .false.
+
+    call sourceini%get(section_name=section, option_name='lambda', val=cfg%lambda, error=error)
+    cfg%has_lambda = error == 0
+    if (.not. cfg%has_lambda) cfg%lambda = 0.0_R8
+
+    call sourceini%get(section_name=section, option_name='Tinf', val=cfg%Tinf, error=error)
+    cfg%has_Tinf = error == 0
+    if (.not. cfg%has_Tinf) cfg%Tinf = 0.0_R8
+
+    call get_file_name32(sourceini, section, 'bprime-file', cfg%bprime_file, error)
+    cfg%has_bprime_file = error == 0
+
+    call get_file_name32(sourceini, section, 'env-file', cfg%env_file, error)
+    cfg%has_env_file = error == 0
+  end subroutine load_bcb_ablating_config
 
   subroutine load_bcb_ig_boundary_config(sourceini, section, cfg)
     implicit none
@@ -1216,6 +1261,7 @@ contains
     character(len=7), target :: file_direction
     type(bcb_wall_fluid_config_t), target :: wall_fluid_cfg
     type(bcb_wall_solid_config_t), target :: wall_solid_cfg
+    type(bcb_ablating_config_t), target :: ablating_cfg
     type(bcb_gsi_fluid_config_t), target :: gsi_cfg
     type(bcb_ig_boundary_config_t), target :: ig_cfg
     real(R8), target :: dp_scalar(3)
@@ -1250,6 +1296,7 @@ contains
     file_direction = ''
     wall_fluid_cfg = bcb_wall_fluid_config_t()
     wall_solid_cfg = bcb_wall_solid_config_t()
+    ablating_cfg = bcb_ablating_config_t()
     gsi_cfg = bcb_gsi_fluid_config_t()
     ig_cfg = bcb_ig_boundary_config_t()
     dp_scalar = 0.0_R8
@@ -1371,6 +1418,21 @@ contains
       call bcb_registry%add('bc-section', 'hconv', wall_solid_cfg%hconv, '0.0', 'Convective heat-transfer coefficient.', '', .false.)
       call bcb_registry%add('bc-section', 'Tref', wall_solid_cfg%Tref, '0.0', 'Reference temperature for convection.', '', .false.)
       call bcb_registry%add('bc-section', 'eps', wall_solid_cfg%eps, '0.0', 'Wall emissivity.', '', .false.)
+
+      ! FUSS ablating wall (BC 306 on a wall, 307 on a connection of a solid phase)
+      call bcb_registry%add('bc-section', 'ablating', ablating_cfg%ablating, 'F', 'Solid phase (FUSS): T on a wall writes'// &
+                            ' the ablating wall BC 306 (lambda, Tinf, bprime-file, env-file); T on a connection writes BC'// &
+                            ' 307, the FUSS side of a FUSS-MOSE interface (Tinf, bprime-file), whose gas side stays 103.', &
+                            '', .false.)
+      call bcb_registry%add('bc-section', 'lambda', ablating_cfg%lambda, '0.0', 'Blowing-correction exponent of the'// &
+                            ' ablating wall (BC 306); 0 = no correction.', '>=0', .false.)
+      call bcb_registry%add('bc-section', 'Tinf', ablating_cfg%Tinf, '0.0', 'Background temperature of the re-radiation'// &
+                            ' of the ablating wall (BC 306, 307).', '>0', .false.)
+      call bcb_registry%add('bc-section', 'bprime-file', ablating_cfg%bprime_file, 'none', "B' table of the ablating wall"// &
+                            ' (BC 306, 307): bare file name, opened by the solver under INPUT/; none = no table (306 only,'// &
+                            ' every env row with chem = 0).', '', .false.)
+      call bcb_registry%add('bc-section', 'env-file', ablating_cfg%env_file, 'none', 'Environment time table of the'// &
+                            ' ablating wall (BC 306): bare file name, opened by the solver under INPUT/.', '', .false.)
     end subroutine add_wall_entries
 
     subroutine add_dp_entries()
